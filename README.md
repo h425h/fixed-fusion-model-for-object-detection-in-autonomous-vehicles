@@ -1,1 +1,177 @@
 GitHub Pages - https://pages.github.sydney.edu.au/hmis0374/SOFT3888_T10_02/
+
+# Failure-Aware RGB–Event Fusion for Robust Traffic Object Detection
+
+**Lightweight Reliability-Guided Fusion under Modality Degradation**
+
+Undergraduate Capstone Project A — 12-week semester project studying whether a lightweight, reliability-guided scalar fusion rule is more robust than fixed fusion when RGB or event input is degraded.
+
+---
+
+## Overview
+
+RGB cameras provide dense appearance information; event cameras capture rapid brightness changes and retain useful motion and edge cues when image quality deteriorates. This project builds an RGB–event traffic-object detection pipeline and investigates whether a simple, learned or rule-based **reliability gate** can adjust the contribution of each modality more robustly than fixed fusion (addition, averaging, or concatenation).
+
+**Task:** 2D traffic object detection
+**Inputs (train & inference):** RGB frames + event-camera data
+**Primary dataset:** DSEC-Detection
+
+### Research Questions
+
+1. How do RGB-only, event-only, and fixed-fusion detectors behave under clean input, degraded RGB input, and degraded event input?
+2. Can simple RGB and event quality statistics indicate which modality should receive more weight?
+3. Does a scalar reliability-guided gate reduce performance degradation relative to fixed fusion, without adding substantial inference cost?
+
+---
+
+## Project Scope
+
+- One primary dataset protocol: DSEC-Detection
+- One detector family, one model size
+- One input resolution : 640 x 480
+- One event representation: two-channel positive/negative event histogram
+- One causal event window `[t − Δ, t]` per RGB frame (no future events) <-- discussion underway between 10ms - 100ms
+- Fixed sequence-level train / validation / test splits
+
+**Out of scope:** multiple backbones, multiple datasets, spatial reliability maps, additional sensor modalities (LiDAR/IMU), spiking neural networks, real-vehicle deployment, hardware implementation.
+
+---
+
+## Method: Reliability-Guided Scalar Fusion
+
+Given aligned RGB and event feature maps `F_r` and `F_e`, features are combined with a single scalar weight:
+
+```
+F_fused = α · F_r + (1 − α) · F_e        where α ∈ [0, 1]
+```
+
+`α` is estimated from lightweight quality indicators only:
+
+- **RGB:** mean brightness, saturated-pixel ratio, global contrast
+- **Event:** event density, positive/negative polarity balance
+
+Two versions are implemented:
+
+1. **Deterministic rule** — `α` computed from normalised quality scores (required baseline for the method).
+2. **Learned gate** (if stable) — a small one-hidden-layer MLP: `α = σ(g([q_r, q_e]))`, trained jointly with the detector's standard detection loss.
+
+---
+
+## Baselines
+
+| Baseline | Description |
+|---|---|
+| RGB-only | Selected detector trained on RGB frames only |
+| Event-only | Same detector family adapted to the two-channel event histogram |
+| Fixed-fusion | RGB and event features combined via fixed addition, averaging, or concatenation |
+
+All baselines share the same split, resolution, class mapping, training budget, and evaluation code.
+
+---
+
+## Controlled Modality Degradation
+
+A small, fixed corruption set (≤2 severity levels each), applied *after* the data split is fixed, with saved parameters and deterministic seeds:
+
+- **RGB:** gamma darkening + (over-exposure **or** contrast reduction)
+- **Event:** event dropout + (background-activity noise **or** missing event window)
+
+A joint RGB + event degradation experiment may be added after single-modality tests are complete.
+
+---
+
+## Evaluation
+
+**Required comparisons:** RGB-only vs. event-only vs. fixed-fusion vs. deterministic reliability-guided fusion vs. learned scalar fusion (if stable), across clean input and each corruption condition.
+
+**Metrics:**
+- mAP@0.5, mAP@0.5:0.95 (where supported)
+- Recall, per-class AP
+- Robustness drop: `Δ_robust = mAP_clean − mAP_degraded`
+- Parameter count, inference latency, FPS
+
+**Ablations:**
+1. Fixed fusion vs. deterministic weighting vs. learned weighting
+2. RGB indicators only vs. event indicators only vs. both
+3. With vs. without corruption augmentation (final method)
+
+---
+
+## Repository Structure
+
+```
+.
+├── group-contract/
+│   └── group_contract.pdf
+├── meeting-minutes/
+│   ├── client-meeting/
+│   │    ├── index.txt
+│   │    └── SOFT3888_Week2_Client_meeting_minutes.docx.pdf
+│   ├── in-tutorial/
+│   │    ├── index.txt
+│   │    └── SOFT3888_Week2_Meeting_Minutes.docx.pdf
+│   └── out-of-tutorial/
+│   │    └── index.txt
+├── scope-statement/
+│   └── index.txt
+├── xp-summary/
+│   └── extreme_programming_summary.pdf
+└── README.md
+```
+
+---
+
+## Getting Started
+(Program execution instructions to go here)
+
+
+---
+
+## Roadmap
+
+| Week | Focus |
+|---|---|
+| 1 | Scope confirmation, repo/environment setup, literature review, risk register |
+| 2 | Freeze dataset protocol, splits, resolution, event window, detector family |
+| 3 | Event histograms, annotation transforms, eval code, overfit test / (week4) In Tutorial Presentation|
+| 4 | Train RGB-only and event-only baselines |
+| 5 | Implement and train fixed-fusion baseline |
+| 6 | Implement corruptions + deterministic reliability gate |
+| 7 | Learned gate experiment (or refine deterministic rule) |
+| 8 | Freeze final method and experiment settings |
+| 9 | Full clean + degraded evaluation |
+| 10 | Ablations and failure-case analysis |
+| 11 | Code consolidation, draft final report |
+| 12 | Final report, slides, demo |
+
+---
+
+## Team
+
+| Name | Role / Responsibility |
+|---|---|
+|Tristan Mc Donell| |
+|Harry Pham| |
+|Kalen Kennedy||
+|Hyeeun Louise Jeong||
+|William Colman||
+|Anubhav Dutta||
+|Tengis Buyanbaatar||
+|Harsh Mishra||
+|Samir Sungkar||
+
+## References
+(add or remove references as we go)
+
+1. A. Tomy, A. Paigwar, K. S. Mann, A. Renzaglia, and C. Laugier, "Fusing Event-based and RGB Camera for Robust Object Detection in Adverse Conditions," *ICRA*, 2022.
+2. Z. Liu, N. Yang, Y. Wang, Y. Li, X. Zhao, and F.-Y. Wang, "Enhancing Traffic Object Detection in Variable Illumination With RGB-Event Fusion," *IEEE T-ITS*, 2024.
+3. D. Gehrig and D. Scaramuzza, "Low-latency automotive vision with event cameras," *Nature*, 629, pp. 1034–1040, 2024.
+4. Z. Liu, Y. Sun, Y. Wang, N. Yang, S. E. Li, and X. Zhao, "Beyond Conventional Vision: RGB-Event Fusion for Robust Object Detection in Dynamic Traffic Scenarios," *Communications in Transportation Research*, 5, 100202, 2025.
+5. D. Gehrig and D. Scaramuzza, "DSEC-Detection: Detection Labels for the DSEC Dataset." https://dsec.ifi.uzh.ch/dsec-detection/
+
+---
+
+## Project Constraints
+
+- This is a research prototype only — **not** to be presented as a deployable autonomous-driving safety system.
+- Project A must remain independent of Project B: shared data splits, preprocessing utilities, corruption definitions, and evaluation scripts are permitted, but checkpoints/models must be trained independently.
