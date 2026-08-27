@@ -1,2 +1,8 @@
 *.pt
-.vscode
+.vscode.venv/
+__pycache__/
+*.pyc
+.DS_Store
+overfit_subset/
+training_runs/
+*.cache
