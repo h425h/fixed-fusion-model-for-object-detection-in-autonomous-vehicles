@@ -101,29 +101,54 @@ A joint RGB + event degradation experiment may be added after single-modality te
 
 ```
 .
-├── group-contract/
-│   └── group_contract.pdf
-├── meeting-minutes/
-│   ├── client-meeting/
-│   │    ├── index.txt
-│   │    └── SOFT3888_Week2_Client_meeting_minutes.docx.pdf
-│   ├── in-tutorial/
-│   │    ├── index.txt
-│   │    └── SOFT3888_Week2_Meeting_Minutes.docx.pdf
-│   └── out-of-tutorial/
-│   │    └── index.txt
-├── scope-statement/
-│   └── index.txt
-├── xp-summary/
-│   └── extreme_programming_summary.pdf
-└── README.md
+├── src/                     Importable project code (.py modules)
+│   ├── dataset.py             DSEC loader: causal event window, [2,480,640] polarity tensor
+│   ├── train.py               Training loop skeleton (mixed precision)
+│   ├── models/                RGB-only, event-only, fixed-fusion baselines + reliability gate
+│   ├── corruptions/           Deterministic RGB/event degradations
+│   ├── eval/                  Metrics (mAP, per-class AP), evaluation harness, Δ_robust
+│   └── utils/                 Seeding, config loading, logging, visualisation
+├── configs/                 One YAML per experiment (data + model + corruption + seed)
+├── scripts/                 Thin CLI entry points (train / evaluate / visualise)
+├── tests/                   Loader smoke test, overfit tests, corruption checks
+├── notebooks/               Exploration & visualisation only (outputs stripped)
+├── experiments/             Run outputs — git-ignored except the README
+├── docs/                    setup.md, dataset.md, design notes
+├── meeting-minutes/         Weekly client / in-tutorial / out-of-tutorial minutes
+├── scope-statement/         Project proposal & scope
+├── group-contract/          Signed group contract
+├── xp-summary/              Extreme Programming roles summary
+├── CONTRIBUTING.md          Collaboration workflow — read before your first push
+├── CLAUDE.md                Guidance for AI assistants used on this repo
+└── requirements.txt
 ```
+
+The dataset (`dsec/`) is **not** in the repo — it is kept locally by each member.
+See [docs/dataset.md](docs/dataset.md).
 
 ---
 
 ## Getting Started
-(Program execution instructions to go here)
 
+```bash
+git clone git@github.sydney.edu.au:hmis0374/SOFT3888_T10_02.git
+cd SOFT3888_T10_02
+
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+nbstripout --install --attributes .gitattributes
+
+pytest -q                            # loader tests skip if no local dataset
+```
+
+This local install is for **development only** — writing code, tests,
+visualisations. **All model training and evaluation runs on a rented cloud GPU**
+(our machines can't handle the dataset); see [docs/setup.md](docs/setup.md).
+
+- Full setup (CUDA, cloud GPU): [docs/setup.md](docs/setup.md)
+- Dataset layout: [docs/dataset.md](docs/dataset.md)
+- How we collaborate (branches, PRs, one-editor-per-file): [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ---
 

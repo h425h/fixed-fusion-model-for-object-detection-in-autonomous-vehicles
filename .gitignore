@@ -1,2 +1,77 @@
+# ─────────────────────────────────────────────────────────────
+# Datasets — kept LOCAL ONLY. Never commit DSEC data to the repo.
+# See docs/dataset.md for the expected local layout.
+# ─────────────────────────────────────────────────────────────
+/dsec/
+/data/
+/datasets/
+*.h5
+*.hdf5
+# DSEC label files (only ever exist inside an ignored dataset dir,
+# but listed explicitly as a safety net)
+tracks.npy
+
+# ─────────────────────────────────────────────────────────────
+# Model weights, checkpoints, training outputs, experiment logs
+# ─────────────────────────────────────────────────────────────
 *.pt
-.vscode
+*.pth
+*.ckpt
+*.onnx
+*.engine
+*.safetensors
+/out/
+/runs/
+/wandb/
+/lightning_logs/
+/logs/
+/checkpoints/
+
+# Experiment artefacts — track the folder's README, ignore everything else.
+/experiments/*
+!/experiments/README.md
+!/experiments/.gitkeep
+
+# Overfit sanity-check outputs (feat/overfit_test)
+/overfit_subset/
+/training_runs/
+*.cache
+
+# ─────────────────────────────────────────────────────────────
+# Python
+# ─────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.python-version
+.conda/
+
+# ─────────────────────────────────────────────────────────────
+# Jupyter / Colab
+# ─────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+
+# ─────────────────────────────────────────────────────────────
+# Editors / OS
+# ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
