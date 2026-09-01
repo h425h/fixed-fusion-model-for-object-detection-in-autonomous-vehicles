@@ -1,44 +1,43 @@
 """
 src/transforms.py
 Annotation transformations, coordinate mapping, small-box filtering,
-and class mapping for DSEC-Detection object detection pipeline.
+and official 8-class mapping for DSEC-Detection object detection pipeline.
 Author: Harsh Mishra (hmis0374)
 """
 
 from typing import Dict, List, Tuple, Union, Optional
 import numpy as np
-import torch
 
 
-# Official DSEC-Detection 8-Class Mapping
+# Official DSEC-Detection 8-Class Mapping (matches tracks.npy / uzh-rpg/dsec-det)
 DSEC_CLASSES = {
     0: "pedestrian",
     1: "rider",
     2: "car",
     3: "bus",
     4: "truck",
-    5: "van",
+    5: "bicycle",
     6: "motorcycle",
-    7: "bicycle",
+    7: "train",
 }
 
-# Optional 3-class standard reduction (Car, Pedestrian, Large Vehicle) commonly used in literature
+# Optional 3-class standard reduction (Car, Pedestrian, Large Vehicle) per Tomy et al. (ICRA 2022)
 DSEC_3_CLASS_MAP = {
     0: 1,  # pedestrian -> pedestrian (1)
     1: 1,  # rider -> pedestrian (1)
     2: 0,  # car -> car (0)
     3: 2,  # bus -> large_vehicle (2)
     4: 2,  # truck -> large_vehicle (2)
-    5: 0,  # van -> car (0)
+    5: 1,  # bicycle -> pedestrian / two-wheeler (1)
     6: 1,  # motorcycle -> pedestrian / two-wheeler (1)
-    7: 1,  # bicycle -> pedestrian / two-wheeler (1)
+    7: 2,  # train -> large_vehicle (2)
 }
 
 
 class DSECAnnotationTransform:
     """
     Transforms raw tracks.npy records into normalized YOLO or PyTorch format.
-    Handles coordinate conversion, boundary clamping, and filtering out degenerate/small boxes.
+    Handles coordinate conversion, boundary clamping, and small-box filtering.
     """
 
     def __init__(
@@ -100,7 +99,7 @@ class DSECAnnotationTransform:
                 dropped_bounds += 1
                 continue
 
-            # 2. Filter out small boxes with diagonal < min_diagonal (e.g., 30 px)
+            # 2. Filter out small boxes with diagonal < min_diagonal (30 px threshold)
             diagonal = np.sqrt(w**2 + h**2)
             if diagonal < self.min_diagonal:
                 dropped_small += 1
