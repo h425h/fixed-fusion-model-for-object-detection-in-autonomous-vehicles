@@ -2,6 +2,7 @@
 # Datasets — kept LOCAL ONLY. Never commit DSEC data to the repo.
 # See docs/dataset.md for the expected local layout.
 # ─────────────────────────────────────────────────────────────
+/docs/dsec/
 /dsec/
 /data/
 /datasets/
