@@ -21,7 +21,7 @@ parser.add_argument("--data_dir", default="/Users/harry/Downloads/dsec")
 parser.add_argument("--split", default="train")
 parser.add_argument(
     "--out_csv",
-    default=str(Path(__file__).resolve().parents[2] / "out" / "sequence_stats_new.csv"),
+    default=str(Path(__file__).resolve().parents[1] / "out" / "sequence_stats_new.csv"),
 )
 args = parser.parse_args()
 
