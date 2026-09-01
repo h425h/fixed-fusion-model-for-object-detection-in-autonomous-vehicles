@@ -1,0 +1,35 @@
+# Template experiment config. Copy, rename, edit. Do not run this file directly.
+# Naming: <condition>[_<corruption>[_<severity>]].yaml  e.g. scalar_fusion_gamma_s2.yaml
+# Training is run on a rented cloud GPU, not local machines (see docs/setup.md).
+
+name: default            # -> experiments/<name>/
+seed: 1337
+
+data:
+  data_dir: dsec         # local, git-ignored (see docs/dataset.md)
+  split: train
+  val_split: test
+  event_delta_us: 50000  # causal event window [t-Δ, t]; group discussion 10–100 ms
+  normalize_events: true
+  input_size: [640, 480] # W, H — frozen for the whole project
+
+model:
+  condition: rgb_only    # rgb_only | event_only | fixed_fusion | scalar_fusion
+  alpha: null            # null unless fixed_fusion (e.g. 0.5); ignored for scalar_fusion
+  gate: deterministic    # deterministic | learned   (scalar_fusion only)
+  backbone: TBD          # YOLO11 | YOLOX — group decision pending
+
+corruption:
+  kind: none             # none | rgb_gamma | rgb_exposure | event_dropout | event_noise
+  severity: 0            # 0 (clean) | 1 | 2
+
+train:
+  epochs: 10
+  batch_size: 16
+  lr: 0.001
+  amp: true              # mixed precision (see src/train.py)
+  num_workers: 4
+
+eval:
+  metrics: [map_50, map_50_95, recall, per_class_ap]
+  bootstrap: sequence    # sequence-level only
