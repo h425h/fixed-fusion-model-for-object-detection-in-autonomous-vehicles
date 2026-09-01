@@ -23,6 +23,12 @@ __pycache__/
 overfit_subset/
 training_runs/
 *.cache
+*.pt
+runs/
+data_dir/
+.DS_Store
+Thumbs.db
+datasets/
 *.pth
 *.ckpt
 *.onnx
