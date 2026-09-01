@@ -15,6 +15,14 @@ tracks.npy
 # Model weights, checkpoints, training outputs, experiment logs
 # ─────────────────────────────────────────────────────────────
 *.pt
+
+.vscode.venv/
+__pycache__/
+*.pyc
+.DS_Store
+overfit_subset/
+training_runs/
+*.cache
 *.pth
 *.ckpt
 *.onnx
@@ -35,7 +43,6 @@ tracks.npy
 # Overfit sanity-check outputs (feat/overfit_test)
 /overfit_subset/
 /training_runs/
-*.cache
 
 # ─────────────────────────────────────────────────────────────
 # Python
