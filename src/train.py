@@ -26,6 +26,7 @@ from tqdm import tqdm
 
 from dataset import NUM_CLASSES, DSECDetection, collate_fn
 from models import build_detector
+from fusion import FixedFusionDetector
 from metrics import evaluate
 
 
@@ -65,6 +66,15 @@ def build_dataloaders(args, device: torch.device):
 
 def to_yolo_batch(batch: dict, modality: str, device: torch.device) -> dict:
     targets = batch["target"].to(device, non_blocking=True)
+    if modality == "fusion":
+        return {
+            "imgRgb": batch["rgb"].to(device, non_blocking=True),
+            "imgEvent": batch["event"].to(device, non_blocking=True),
+            "batch_idx": targets[:, 0],
+            "cls": targets[:, 1:2],
+            "bboxes": targets[:, 2:6],
+        }
+
     return {
         "img": batch[modality].to(device, non_blocking=True),
         "batch_idx": targets[:, 0],
@@ -149,7 +159,7 @@ def save_checkpoint(
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--modality", choices=["rgb", "event"], required=True)
+    p.add_argument("--modality", choices=["rgb", "event", "fusion"], required=True)
     p.add_argument("--data-dir", required=True)
     p.add_argument(
         "--weights", default="yolo11s.pt", help="pretrained checkpoint to adapt"
@@ -196,7 +206,19 @@ def main():
     modality = args.modality
     train_loader, val_loader = build_dataloaders(args, device)
 
-    model = build_detector(args.modality, args.weights, NUM_CLASSES, device)
+    if args.modality == "fusion":
+        model = FixedFusionDetector(
+            weights=args.weights,
+            num_classes=NUM_CLASSES,
+            device=device,
+        ).to(device)
+    else:
+        model = build_detector(
+            args.modality,
+            args.weights,
+            NUM_CLASSES,
+            device,
+        )
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=args.lr, weight_decay=args.weight_decay
     )

@@ -44,11 +44,17 @@ def evaluate(model, loader, device, modality):
 
     img_idx = 0
     for batch in tqdm(loader, desc="[val]", unit="batch", leave=False):
-        imgs = batch[modality].to(device, non_blocking=True)
         targets = batch["target"].to(device, non_blocking=True)
-        img_h, img_w = imgs.shape[-2:]
 
-        preds = model(imgs)
+        if modality == "fusion":
+            rgb = batch["rgb"].to(device, non_blocking=True)
+            event = batch["event"].to(device, non_blocking=True)
+            img_h, img_w = rgb.shape[-2:]
+            preds = model((rgb, event))
+        else:
+            imgs = batch[modality].to(device, non_blocking=True)
+            img_h, img_w = imgs.shape[-2:]
+            preds = model(imgs)
         dets = non_max_suppression(
             preds, conf_thres=0.001, iou_thres=0.6, nc=NUM_CLASSES
         )
