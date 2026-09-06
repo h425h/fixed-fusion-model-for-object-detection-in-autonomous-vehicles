@@ -1,6 +1,6 @@
 # Dataset: local layout & setup
 
-The DSEC / DSEC-Detection data is **~450 GB and is never committed**. Everyone
+The DSEC / DSEC-Detection data is kept locally. Everyone
 keeps their own local copy. The whole `dsec/` tree is `.gitignore`d.
 
 You do **not** need the full dataset to work on most code — a single sequence is
@@ -31,7 +31,7 @@ dsec/
     └── <sequence_name>/ ...
 ```
 
-The loader also accepts a **single sequence placed directly** in `dsec/train/`
+The loader also accepts a single sequence placed directly in `dsec/train/`
 (i.e. `dsec/train/images/timestamps.txt` exists). Use that for quick local tests.
 
 ## Getting the data

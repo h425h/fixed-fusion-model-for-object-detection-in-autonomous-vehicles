@@ -1,8 +1,7 @@
 # Environment setup
 
-**All training and evaluation runs on a rented cloud GPU.** Local machines can't
-handle the dataset or training in reasonable time, so a local install is for
-development only — writing code, `pytest`, and visualisations.
+All training and evaluation runs on cloud GPUs. Local install is for
+development — writing code, `pytest`, and visualisations.
 
 ---
 
@@ -52,7 +51,6 @@ pip install -r requirements.txt
 python -m src.train ...              # see the branch's train.py for current args
 ```
 
-- Coordinate in Slack before a long run — don't double-book the GPU.
 - Reproducibility: fixed seed, note the commit hash, save the metrics table
   (not the checkpoint) and the command in the PR.
 - Record instance hours and cost in the PR.
