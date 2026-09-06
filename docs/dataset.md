@@ -43,30 +43,25 @@ The loader also accepts a **single sequence placed directly** in `dsec/train/`
 - Only the **left** stream is in scope. Right-camera streams and disparity maps
   are excluded.
 
-## Class mapping
-
-**Not yet finalised by the team — confirm before training baselines.** Two
-versions are currently in the repo:
+## Class mapping (official DSEC-Detection, 8 classes)
 
 ```
-notebooks / DSEC-Detection labels :  0 pedestrian 1 rider 2 car 3 bus
-                                     4 truck 5 bicycle 6 motorcycle 7 train
-src/transforms.py (feat/...)      :  0 pedestrian 1 rider 2 car 3 bus
-                                     4 truck 5 van 6 motorcycle 7 bicycle
+0 pedestrian   1 rider   2 car   3 bus   4 truck   5 bicycle   6 motorcycle   7 train
 ```
 
-`src/transforms.py` also defines an optional 3-class reduction
-(car / pedestrian-two-wheeler / large-vehicle). Pick one mapping, put it in one
-place, and have everything import it.
+Defined once in `src/transforms.py` — import it from there, don't redefine it.
+Note: `train` has **0 labelled instances** across all 41 train sequences (trams
+are visible but never annotated as `train`), so it contributes nothing to mAP.
+Distribution is heavily car-dominated (~77% car, ~14% pedestrian, the rest ≤3%).
+
+## Train / val split
+
+Manual, **sequence-level** (never frame-level — adjacent frames leak),
+**80.44 / 19.56** by frame count. Balanced so both sides cover the rare classes,
+the day/night ratio, and empty vs dense sequences. The assignment table lives in
+the team's shared sheet.
 
 ## Storing your own subset
 
-Want a bigger/smaller working set? Keep it under `dsec/` (ignored) or point
-`data_dir` at any local path. Don't add per-person data folders to `.gitignore` —
-`dsec/`, `data/`, and `datasets/` already cover it.
-
-## Model artefacts
-
-`save_event_tensor()` / `save_model_artifact()` write `.pt` files — those and the
-`out/`, `runs/`, `experiments/` dirs are ignored. Save results you want to keep by
-committing a small metrics file or a table, not the raw tensors.
+Keep any working subset under `dsec/` (ignored) or point `data_dir` at any local
+path. `dsec/`, `data/`, and `datasets/` are all git-ignored.

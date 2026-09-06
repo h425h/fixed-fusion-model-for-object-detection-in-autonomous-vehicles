@@ -25,12 +25,13 @@ seaborn>=0.13
 tqdm>=4.66
 jupyter>=1.0
 
-# --- detector family (group decision pending: YOLO11 vs YOLOX) ---
-# Uncomment once confirmed. Keep only ONE.
-# ultralytics>=8.3        # YOLO11
-# (YOLOX is installed from its GitHub repo, not PyPI)
+# --- detector ---
+ultralytics>=8.3         # YOLO11
+
+# --- evaluation ---
+pycocotools>=2.0.7       # COCO mAP (src/evaluator.py)
 
 # --- dev tooling ---
 pytest>=8.0
 ruff>=0.6
-nbstripout>=0.7          # strips notebook outputs before commit (see CONTRIBUTING.md)
+nbstripout>=0.7          # optional: strip notebook outputs before committing .ipynb
