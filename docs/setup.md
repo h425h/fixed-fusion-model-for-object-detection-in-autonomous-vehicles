@@ -1,9 +1,7 @@
 # Environment setup
 
-**All training happens on a rented cloud GPU.** Our own machines can't handle the
-dataset or training in reasonable time, so local installs are for development
-only — writing code, the loader smoke test, visualisations, and tiny
-CPU sanity checks. Anything that actually trains a model runs on a rented GPU.
+All training and evaluation runs on cloud GPUs. Local install is for
+development — writing code, `pytest`, and visualisations.
 
 ---
 
@@ -13,47 +11,46 @@ CPU sanity checks. Anything that actually trains a model runs on a rented GPU.
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-nbstripout --install --attributes .gitattributes
 pytest -q                            # loader tests skip if no dataset present
 ```
 
-Python 3.10 or 3.11. The `torch` wheel installed here will be CPU-only on most
-laptops — that's fine for this purpose. Do **not** try to run a full training
-job locally.
+Python 3.10 or 3.11. `torch` will be CPU-only here — fine for dev, not for
+training.
 
 ---
 
 ## Rented cloud GPU (all training + evaluation)
 
-Providers from the proposal: Vast.ai, GPUHub, etc. — roughly $0.13–$0.44/hr for
-an RTX 4090-class card. Split ~9 ways this is cents per person per hour.
+**Instance:** GPUHub, RTX 4090 (24 GB VRAM), provision slider set to **8 vCPU**
+(not the 4-core default), **~500 GB** volume storage. Hourly on-demand billing —
+**stop the instance when no job is running**.
 
-1. **Start an instance** with a recent PyTorch + CUDA image, RTX 4090 or better.
-2. **Clone the repo** (SSH key or personal access token — HTTPS password auth is
-   off on github.sydney.edu.au).
-3. **Install:**
-   ```bash
-   # CUDA build of torch first, then everything else
-   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-   pip install -r requirements.txt
-   ```
-4. **Sync only the sequences you need** into `dsec/` (see
-   [dataset.md](dataset.md)) — never the full ~450 GB.
-5. **Run from a config:** `python -m scripts.train --config configs/<name>.yaml`.
-6. **Push back the summary, not the weights.** Commit `metrics.json` / result
-   tables; share checkpoints out-of-band (they're git-ignored). Record instance
-   type, hours, and cost in `experiments/<name>/README.md` (or the PR).
-7. **Stop the instance** when done — billing is per hour.
+**Framework:** PyTorch + CUDA (comes on the image) + `ultralytics` (YOLO11).
+Confirm CUDA works before training (`python -c "import torch; print(torch.cuda.is_available())"`).
 
-### Shared-instance etiquette
+### Getting the dataset onto the instance
 
-- Coordinate in Slack before starting a long run so two people don't train on
-  the same GPU at once.
-- Keep runs reproducible: fixed seed, committed config, note the commit hash.
+The dataset lives in the team Google Drive. Pull it with **rclone** — do not
+download to a laptop and re-upload.
 
----
+1. Configure an rclone remote for the team Google Drive (`dsec:`).
+2. Copy the training archives into GPUHub **File Storage** (`/root/autodl-fs`,
+   persistent across instances, ~200 GB limit) — keep them zipped.
+3. At train time, copy what you need from File Storage onto the instance's fast
+   local disk (`/root/autodl-tmp`) and extract there.
+4. The `test` split (~27 GB) can just be re-pulled from Drive when needed.
 
-## Detector family
+Storage cost is ~$0.002/GB/day beyond the first 20 GB free.
 
-Undecided as of week 4 (YOLO11 vs YOLOX). Once confirmed, uncomment the relevant
-line in `requirements.txt` and record the decision in a meeting minute.
+### Running
+
+```bash
+git clone git@github.sydney.edu.au:hmis0374/SOFT3888_T10_02.git
+cd SOFT3888_T10_02 && git checkout <branch>
+pip install -r requirements.txt
+python -m src.train ...              # see the branch's train.py for current args
+```
+
+- Reproducibility: fixed seed, note the commit hash, save the metrics table
+  (not the checkpoint) and the command in the PR.
+- Record instance hours and cost in the PR.

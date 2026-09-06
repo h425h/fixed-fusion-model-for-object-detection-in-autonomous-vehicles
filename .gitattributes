@@ -1,10 +1,6 @@
-# Strip Jupyter notebook outputs on commit (keeps diffs small, avoids conflicts).
-# Requires: pip install nbstripout  &&  nbstripout --install --attributes .gitattributes
-*.ipynb filter=nbstripout
-*.ipynb diff=ipynb
-
 # Normalise line endings so Windows/macOS/Linux users don't fight the diff.
 * text=auto eol=lf
 *.png binary
 *.pdf binary
 *.h5 binary
+*.ipynb -text
