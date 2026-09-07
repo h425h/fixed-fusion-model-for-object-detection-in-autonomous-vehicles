@@ -7,12 +7,10 @@
 /datasets/
 *.h5
 *.hdf5
-# DSEC label files (only ever exist inside an ignored dataset dir,
-# but listed explicitly as a safety net)
 tracks.npy
 
 # ─────────────────────────────────────────────────────────────
-# Model weights, checkpoints, training outputs, experiment logs
+# Model weights, checkpoints, training outputs
 # ─────────────────────────────────────────────────────────────
 *.pt
 *.pth
@@ -23,19 +21,10 @@ tracks.npy
 /out/
 /runs/
 /wandb/
-/lightning_logs/
 /logs/
 /checkpoints/
-
-# Experiment artefacts — track the folder's README, ignore everything else.
-/experiments/*
-!/experiments/README.md
-!/experiments/.gitkeep
-
-# Overfit sanity-check outputs (feat/overfit_test)
-/overfit_subset/
 /training_runs/
-*.cache
+/overfit_subset/
 
 # ─────────────────────────────────────────────────────────────
 # Python
@@ -52,6 +41,7 @@ dist/
 .mypy_cache/
 .coverage
 htmlcov/
+*.cache
 
 # Virtual environments
 .venv/

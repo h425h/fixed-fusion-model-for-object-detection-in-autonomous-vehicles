@@ -30,8 +30,10 @@ RGB cameras provide dense appearance information; event cameras capture rapid br
 - One detector family, one model size
 - One input resolution : 640 x 480
 - One event representation: two-channel positive/negative event histogram
-- One causal event window `[t − Δ, t]` per RGB frame (no future events) <-- discussion underway between 10ms - 100ms
-- Fixed sequence-level train / validation / test splits
+- One causal event window `[t − Δ, t]` per RGB frame (no future events); Δ = 50 ms
+  (one 20 fps frame interval). Time-binning the window is under evaluation —
+  see [docs/research/event-window-binning.md](docs/research/event-window-binning.md)
+- Fixed sequence-level train / validation / test splits (80.44 / 19.56, manual)
 
 **Out of scope:** multiple backbones, multiple datasets, spatial reliability maps, additional sensor modalities (LiDAR/IMU), spiking neural networks, real-vehicle deployment, hardware implementation.
 
@@ -101,29 +103,24 @@ A joint RGB + event degradation experiment may be added after single-modality te
 
 ```
 .
-├── src/                     Importable project code (.py modules)
-│   ├── dataset.py             DSEC loader: causal event window, [2,480,640] polarity tensor
-│   ├── train.py               Training loop skeleton (mixed precision)
-│   ├── models/                RGB-only, event-only, fixed-fusion baselines + reliability gate
-│   ├── corruptions/           Deterministic RGB/event degradations
-│   ├── eval/                  Metrics (mAP, per-class AP), evaluation harness, Δ_robust
-│   └── utils/                 Seeding, config loading, logging, visualisation
-├── configs/                 One YAML per experiment (data + model + corruption + seed)
-├── scripts/                 Thin CLI entry points (train / evaluate / visualise)
-├── tests/                   Loader smoke test, overfit tests, corruption checks
-├── notebooks/               Exploration & visualisation only (outputs stripped)
-├── experiments/             Run outputs — git-ignored except the README
-├── docs/                    setup.md, dataset.md, design notes
-├── meeting-minutes/         Weekly client / in-tutorial / out-of-tutorial minutes
-├── scope-statement/         Project proposal & scope
-├── group-contract/          Signed group contract
-├── xp-summary/              Extreme Programming roles summary
+├── src/                     Project code
+│   ├── dataset.py             DSEC loader (DSECDetection / DSECSequence)
+│   ├── transforms.py          Annotation transforms + 8-class mapping
+│   ├── train.py               Training entry point
+│   ├── evaluator.py           COCO mAP evaluation harness
+│   ├── build_overfit_subset.py, verify_overlays.py, train_overfit.py
+│   │                          Overfit sanity check — see src/OVERFIT_TEST_GUIDE.md
+│   ├── verify_annotations.py   RGB + event overlay visual check
+│   └── DSEC_but_better.ipynb   Exploration notebook
+├── scripts/                 Standalone tools (compare_event_representations.py)
+├── tests/                   pytest — loader smoke test (skips without data)
+├── docs/                    setup.md, dataset.md, research/
+├── meeting-minutes/, scope-statement/, group-contract/, xp-summary/   Unit admin
 ├── CONTRIBUTING.md          Collaboration workflow — read before your first push
-├── CLAUDE.md                Guidance for AI assistants used on this repo
 └── requirements.txt
 ```
 
-The dataset (`dsec/`) is **not** in the repo — it is kept locally by each member.
+The dataset (`dsec/`) is **not** in the repo — each member keeps a local copy.
 See [docs/dataset.md](docs/dataset.md).
 
 ---
@@ -137,7 +134,6 @@ cd SOFT3888_T10_02
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-nbstripout --install --attributes .gitattributes
 
 pytest -q                            # loader tests skip if no local dataset
 ```
@@ -154,20 +150,25 @@ visualisations. **All model training and evaluation runs on a rented cloud GPU**
 
 ## Roadmap
 
-| Week | Focus |
-|---|---|
-| 1 | Scope confirmation, repo/environment setup, literature review, risk register |
-| 2 | Freeze dataset protocol, splits, resolution, event window, detector family |
-| 3 | Event histograms, annotation transforms, eval code, overfit test / (week4) In Tutorial Presentation|
-| 4 | Train RGB-only and event-only baselines |
-| 5 | Implement and train fixed-fusion baseline |
-| 6 | Implement corruptions + deterministic reliability gate |
-| 7 | Learned gate experiment (or refine deterministic rule) |
-| 8 | Freeze final method and experiment settings |
-| 9 | Full clean + degraded evaluation |
-| 10 | Ablations and failure-case analysis |
-| 11 | Code consolidation, draft final report |
-| 12 | Final report, slides, demo |
+| Week | Focus | Status |
+|---|---|---|
+| 1 | Scope confirmation, repo/environment setup, literature review | done |
+| 2 | Freeze dataset protocol, splits, resolution, event window, detector family | mostly done |
+| 3 | Event histograms, annotation transforms, eval code, overfit test | done |
+| 4 | Train RGB-only and event-only baselines | done — RGB mAP50 ≈ 0.54, event ≈ 0.29 (YOLO11s, 10 epochs) |
+| 5 | Implement and train fixed-fusion baseline | in progress (`feat/fixed-fusion`) |
+| 6 | Implement corruptions + deterministic reliability gate | next |
+| 7 | Learned gate experiment (or refine deterministic rule) | |
+| 8 | Freeze final method and experiment settings | |
+| 9 | Full clean + degraded evaluation | |
+| 10 | Ablations and failure-case analysis | |
+| 11 | Code consolidation, draft final report | |
+| 12 | Final report, slides, demo | |
+
+Key settled decisions: detector **YOLO11s**; input **640×480**; event window
+**Δ = 50 ms** (binning under evaluation); classes = official DSEC 8
+(`train` unused — 0 instances); split **manual, sequence-level, 80.44/19.56**;
+training on a **GPUHub RTX 4090** (rclone the dataset from Google Drive).
 
 ---
 

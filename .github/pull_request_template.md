@@ -6,7 +6,7 @@
 
 ## Jira
 
-<!-- Link the ticket, e.g. TU1002-42 -->
+<!-- Link the ticket -->
 
 ## Type
 
@@ -20,11 +20,9 @@
 
 ## Checklist
 
-- [ ] Branched from latest `main`, no direct commits to `main`
-- [ ] No dataset files, checkpoints, or `experiments/` outputs committed
-- [ ] Notebook outputs stripped (`nbstripout` installed)
+- [ ] Branched from latest `main`
+- [ ] No dataset files, checkpoints, or run outputs committed
 - [ ] `pytest -q` passes locally
-- [ ] New experiment code has a config in `configs/` and a fixed seed
 - [ ] Told the team in Slack which files I touched (one-editor-at-a-time rule)
 
 ## Notes for the reviewer
