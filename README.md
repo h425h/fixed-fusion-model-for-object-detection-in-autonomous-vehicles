@@ -156,7 +156,7 @@ visualisations. **All model training and evaluation runs on a rented cloud GPU**
 | 2 | Freeze dataset protocol, splits, resolution, event window, detector family | mostly done |
 | 3 | Event histograms, annotation transforms, eval code, overfit test | done |
 | 4 | Train RGB-only and event-only baselines | done — RGB mAP50 ≈ 0.54, event ≈ 0.29 (YOLO11s, 10 epochs) |
-| 5 | Implement and train fixed-fusion baseline | in progress (`feat/fixed-fusion`) |
+| 5 | Implement and train fixed-fusion baseline | done |
 | 6 | Implement corruptions + deterministic reliability gate | next |
 | 7 | Learned gate experiment (or refine deterministic rule) | |
 | 8 | Freeze final method and experiment settings | |
