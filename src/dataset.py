@@ -8,6 +8,20 @@ import cv2
 import torch
 from torch.utils.data import Dataset
 
+CLASS_NAMES = [
+    "pedestrian",
+    "rider",
+    "car",
+    "bus",
+    "truck",
+    "bicycle",
+    "motorcycle",
+    "train",
+]
+NUM_CLASSES = len(CLASS_NAMES)
+MIN_BOX_DIAGONAL_PX = 15  # boxes smaller than this (post-clipping) are dropped
+
+
 class DSECSequence:
     def __init__(self, sequence_path: Path):
         self.path = sequence_path
@@ -21,7 +35,9 @@ class DSECSequence:
 
     @cached_property
     def images(self):
-        return sorted(list(self.images_dir.glob("*.png")))
+        return sorted(
+            p for p in self.images_dir.glob("*.png") if not p.name.startswith(".")
+        )
 
     @cached_property
     def timestamps(self):
@@ -66,23 +82,19 @@ class DSECSequence:
             "x": xs[exact_mask],
             "y": ys[exact_mask],
             "p": ps[exact_mask],
-            "t": ts[exact_mask],
         }
 
     @cached_property
     def frame_to_track_slices(self):
         """
-        Returns an (N x 2) matrix where each row i gives the [start, end] index range of bounding boxes corresponding to frame i.
+        returns an (N x 2) matrix where each row i gives the [start, end] index
+        range of bounding boxes corresponding to frame i.
         same as https://github.com/uzh-rpg/dsec-det/blob/master/src/dsec_det/preprocessing.py#L4
         """
         start_idxs = np.searchsorted(self.tracks["t"], self.timestamps, side="left")
         end_idxs = np.searchsorted(self.tracks["t"], self.timestamps, side="right")
 
         return np.column_stack([start_idxs, end_idxs]).astype(np.uint64)
-
-    @property
-    def first_timestamp(self):
-        return self.timestamps[0]
 
     def __len__(self):
         return len(self.timestamps) - 1
@@ -96,13 +108,9 @@ class DSECSequence:
 
 
 class DSECDetection(Dataset):
-    def __init__(
-        self,
-        data_dir: str,
-        split: str = "train"
-    ):
+    def __init__(self, data_dir: str, split: str = "train"):
         super().__init__()
-        assert split in ["train", "test"]
+        assert split in ["train", "val", "test"]
         self.data_dir = Path(data_dir) / split
 
         if not self.data_dir.is_dir():
@@ -111,7 +119,7 @@ class DSECDetection(Dataset):
         sequence_dirs = [d for d in self.data_dir.iterdir() if d.is_dir()]
         self.sequences = sorted(
             [DSECSequence(d) for d in sequence_dirs],
-            key=lambda seq: seq.first_timestamp,
+            key=lambda seq: seq.timestamps[0],
         )
         self.seq_lens = [len(seq) for seq in self.sequences]
         self.cumulative_lens = np.cumsum(self.seq_lens).tolist()
@@ -119,20 +127,11 @@ class DSECDetection(Dataset):
     def __len__(self):
         return sum(self.seq_lens)
 
-    def _locate_sample(self, global_idx):
-        if not (0 <= global_idx < len(self)):
-            raise IndexError(f"Index {global_idx} out of range (0..{len(self) - 1})")
-
-        seq_idx = bisect_right(self.cumulative_lens, global_idx)
-        prev_count = self.cumulative_lens[seq_idx - 1] if seq_idx > 0 else 0
-        local_idx = global_idx - prev_count
-        return self.sequences[seq_idx], local_idx
-
     def __getitem__(self, idx):
         sequence, frame_idx = self._locate_sample(idx)
 
         frame0, frame1 = frame_idx, frame_idx + 1
-        target_frame = frame1 # front sync
+        target_frame = frame1  # front sync
 
         image_path = sequence.images[target_frame]
         image = cv2.imread(str(image_path))
@@ -152,3 +151,98 @@ class DSECDetection(Dataset):
         }
 
         return output
+
+    def _locate_sample(self, global_idx):
+        if not (0 <= global_idx < len(self)):
+            raise IndexError(f"Index {global_idx} out of range (0..{len(self) - 1})")
+
+        seq_idx = bisect_right(self.cumulative_lens, global_idx)
+        prev_count = self.cumulative_lens[seq_idx - 1] if seq_idx > 0 else 0
+        local_idx = global_idx - prev_count
+        return self.sequences[seq_idx], local_idx
+
+
+def build_event_histogram(events, height=480, width=640):
+    xs = events["x"]
+    ys = events["y"]
+    ps = events["p"]
+
+    valid = (xs >= 0) & (xs < width) & (ys >= 0) & (ys < height)
+    xs, ys, ps = xs[valid].astype(np.int64), ys[valid].astype(np.int64), ps[valid]
+
+    # channel 0 is positive
+    channel = (~(ps > 0)).astype(np.int64)
+    flat_idx = (channel * height + ys) * width + xs
+
+    counts = np.bincount(flat_idx, minlength=2 * height * width).astype(np.float32)
+    hist = torch.from_numpy(counts.reshape(2, height, width))
+
+    hist = torch.log1p(hist)
+    scale = hist.amax(dim=(1, 2), keepdim=True)
+    hist = hist / (scale + 1e-6)
+
+    return hist
+
+
+def collate_fn(batch):
+    batch_rgbs = []
+    batch_events = []
+    batch_boxes = []
+    img_h, img_w = batch[0]["image"].shape[:2]
+
+    for i, sample in enumerate(batch):
+        # process RGB images
+        img = sample["image"]
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        img_tensor = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
+        batch_rgbs.append(img_tensor)
+
+        # process events
+        hist = build_event_histogram(sample["events"])
+        batch_events.append(hist)
+
+        # process bounding boxes
+        tracks = sample["tracks"]
+        cls_ids = tracks["class_id"].astype(np.float32)
+        x = tracks["x"].astype(np.float32)
+        y = tracks["y"].astype(np.float32)
+        w = tracks["w"].astype(np.float32)
+        h = tracks["h"].astype(np.float32)
+
+        # clip box extents to the image bounds
+        x1 = np.clip(x, 0.0, img_w)
+        y1 = np.clip(y, 0.0, img_h)
+        x2 = np.clip(x + w, 0.0, img_w)
+        y2 = np.clip(y + h, 0.0, img_h)
+        w_clipped = x2 - x1
+        h_clipped = y2 - y1
+
+        # convert boxes to required format for model
+        xnorm = (x1 + w_clipped / 2.0) / img_w
+        ynorm = (y1 + h_clipped / 2.0) / img_h
+        wnorm = w_clipped / img_w
+        hnorm = h_clipped / img_h
+
+        diagonal = np.sqrt(w_clipped**2 + h_clipped**2)
+        valid_boxes = (
+            (w_clipped > 0) & (h_clipped > 0) & (diagonal >= MIN_BOX_DIAGONAL_PX)
+        )
+
+        batch_idxs = np.full_like(cls_ids[valid_boxes], i)
+        box_matrix = np.column_stack(
+            [
+                batch_idxs,
+                cls_ids[valid_boxes],
+                xnorm[valid_boxes],
+                ynorm[valid_boxes],
+                wnorm[valid_boxes],
+                hnorm[valid_boxes],
+            ]
+        )
+        batch_boxes.append(torch.from_numpy(box_matrix))
+
+    batch_rgbs = torch.stack(batch_rgbs, dim=0)
+    batch_events = torch.stack(batch_events, dim=0)
+    batch_boxes = torch.cat(batch_boxes, dim=0)
+
+    return {"rgb": batch_rgbs, "event": batch_events, "target": batch_boxes}
