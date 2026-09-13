@@ -176,15 +176,31 @@ training on a **GPUHub RTX 4090** (rclone the dataset from Google Drive).
 
 | Name | Role / Responsibility |
 |---|---|
-|Tristan Mc Donell| |
-|Harry Pham| |
-|Kalen Kennedy||
-|Hyeeun Louise Jeong||
-|William Colman||
-|Anubhav Dutta||
-|Tengis Buyanbaatar||
-|Harsh Mishra||
-|Samir Sungkar||
+|Tristan Mc Donell|Programmer/Manager|
+|Harry Pham|Programmer|
+|Kalen Kennedy|Tracker|
+|Hyeeun Louise Jeong|Tracker|
+|William Colman|Customer Liaison|
+|Anubhav Dutta|Tester|
+|Tengis Buyanbaatar|Programmer|
+|Harsh Mishra|Customer Liaison|
+|Samir Sungkar|Tester|
+
+| Week | Tracker [1+] | Manager [1] | Customer Liaison [1] | Programmer [shared role] | Tester [2+] | Doomsayer [shared role] |
+|---|---|---|---|---|---|---|
+| 2 | Kalen, Samir | Tristan | Will | Everyone | Harry, Tristan | Everyone |
+| 3 | Harry | Samir | Tengis | Everyone | Kalen, Tristan | Everyone |
+| 4 | Harsh | Tristan | Louise | Everyone | Tengis, Anubhav | Everyone |
+| 5 | Louise, Harry | Tengis | Harsh | Everyone | Samir, Anubhav | Everyone |
+| 6 | Louise | Anubhav | Harsh | Everyone<br>Main: Harry, Tristan, Tengis | Tengis, Anubhav | Everyone |
+| 7 | Louise | Anubhav | Harsh | Everyone<br>Main: Harry, Tristan, Tengis | Tengis, Anubhav | Everyone |
+| 8 | Louise | Anubhav | Harsh | Everyone<br>Main: Harry, Tristan, Tengis | Tengis, Anubhav | Everyone |
+| **Midsem** | | | | | | Everyone |
+| 9 | Kalen | Tristan | Will | Everyone<br>Main: Harry, Tristan, Tengis | Louise | Everyone |
+| 10 | Kalen | Tengis | Will | Everyone<br>Main: Harry, Tristan, Tengis | Louise | Everyone |
+| 11 | Tristan | Kalen | Will | Everyone<br>Main: Harry, Tristan, Tengis | Harry | Everyone |
+| 12 | Harry | Tristan | Samir | Everyone<br>Main: Harry, Tristan, Tengis | Samir | Everyone |
+| 13 | Harry | Tristan | Samir | Everyone<br>Main: Harry, Tristan, Tengis | Samir | Everyone |
 
 ## References
 (add or remove references as we go)
