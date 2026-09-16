@@ -65,3 +65,7 @@ env/
 *~
 .DS_Store
 Thumbs.db
+
+# AI stuff
+.claude
+CLAUDE.md
