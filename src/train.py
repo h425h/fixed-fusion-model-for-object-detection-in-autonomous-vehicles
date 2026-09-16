@@ -3,8 +3,8 @@ Training pipeline for the RGB-only and event-only YOLO11s baselines.
 
 Both baselines share this exact loop; '--modality' picks which half of the
 collated batch ('rgb' or 'event') is fed to the model, and 'models.py' builds
-the correspondingly-shaped network. See src/overfit.py for the throwaway
-single-batch sanity check this pipeline builds on.
+the correspondingly-shaped network. See scripts/train_overfit_pytorch.py for
+the throwaway single-batch sanity check this pipeline builds on.
 
 Usage:
     python3 train.py --modality rgb --data-dir /path/to/dsec --workers 4

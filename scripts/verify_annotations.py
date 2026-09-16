@@ -1,18 +1,20 @@
 """
-src/verify_annotations.py
+scripts/verify_annotations.py
 Generates visual verification overlays showing transformed bounding boxes
 drawn simultaneously on RGB frames and 2-channel event histograms.
 Author: Harsh Mishra (hmis0374)
 """
 
 import argparse
+import sys
 from pathlib import Path
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from dataset import DSECDetection
-from transforms import DSECAnnotationTransform, DSEC_CLASSES, yolo_to_xyxy
+from transform_annotations import DSECAnnotationTransform, DSEC_CLASSES, yolo_to_xyxy
 
 
 def render_event_histogram(events, height=480, width=640):

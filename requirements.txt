@@ -29,7 +29,7 @@ jupyter>=1.0
 ultralytics>=8.3         # YOLO11
 
 # --- evaluation ---
-pycocotools>=2.0.7       # COCO mAP (src/evaluator.py)
+pycocotools>=2.0.7       # COCO mAP (scripts/evaluator.py)
 
 # --- dev tooling ---
 pytest>=8.0

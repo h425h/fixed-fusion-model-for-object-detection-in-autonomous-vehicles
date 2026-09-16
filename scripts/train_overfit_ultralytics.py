@@ -7,9 +7,12 @@ Uses the ultralytics Python API directly (not the `yolo` CLI command) so
 this doesn't depend on where pip happened to put a console-script entry
 point on your PATH - same class of issue as the cv2 import earlier.
 
+See train_overfit_pytorch.py for a separate, independent overfit check
+built on a hand-rolled PyTorch loop instead of YOLO.train().
+
 Usage:
     python3 -m pip install ultralytics
-    python3 train_overfit.py --data "/path/to/DSEC dataset/overfit_subset/data.yaml"
+    python3 train_overfit_ultralytics.py --data "/path/to/DSEC dataset/overfit_subset/data.yaml"
 """
 import argparse
 

@@ -4,13 +4,17 @@ Purpose: before spending real training time, confirm that (a) bounding box
 labels are actually aligned with their images, (b) a tiny, reproducible
 subset can be exported in YOLO11 format, and (c) YOLO11 can memorize that
 subset to near-perfect accuracy. If step (c) fails, it means the labels
-are wrong, not that the model needs more epochs - see `train_overfit.py`'s
-note on why.
+are wrong, not that the model needs more epochs - see
+`train_overfit_ultralytics.py`'s note on why.
 
-This file lives in `src/`, alongside `dataset.py`, `train.py`, and
-`DSEC_but_better.ipynb` - the three scripts it documents
-(`build_overfit_subset.py`, `verify_overlays.py`, `train_overfit.py`)
-belong in `src/` too.
+This file lives in `scripts/`, alongside the three scripts it documents
+(`build_overfit_subset.py`, `verify_overlays.py`, `train_overfit_ultralytics.py`)
+- they are standalone tools, not part of the `src/` package (`dataset.py`,
+`train.py`, `DSEC_but_better.ipynb`).
+
+`scripts/train_overfit_pytorch.py` is a separate, independent overfit check
+built on a hand-rolled PyTorch loop instead of `YOLO.train()` - it does not
+consume this pipeline's exported subset and isn't part of the steps below.
 
 ## Your local DSEC dataset path is NOT the same as your teammates'
 
@@ -44,16 +48,15 @@ if you have one):
 **distorted** (640x480) image - confirmed by drawing real box coordinates
 on a real frame, not assumed.
 
-## What each file in `src/` is for
+## What each file is for
 
-| File | What it is | Used by the overfit check? |
-|---|---|---|
-| `dataset.py` | Team's `DSECDetection` / `DSECSequence` classes - full pipeline: image + event-window + tracks per sample. Needs `torch`, `h5py`, `hdf5plugin`. | No - see below |
-| `train.py` | Generic training-loop skeleton (`model = None`, `optimizer = None`, `train_loader = None`). Not wired to any dataset or model yet. | No |
-| `DSEC_but_better.ipynb` | Exploration notebook: event-tensor rendering, voxel grids, rectification via `cam_to_cam.yaml`, `draw_detections` reference. | No, but its `draw_detections` cell is what the box-drawing logic below was cross-checked against |
-| `build_overfit_subset.py` | Steps 1-3: picks a seeded random subset of frames across all sequences, converts `tracks.npy` boxes to YOLO format, writes an Ultralytics-ready `images/`, `labels/`, `data.yaml` | **Yes - run this first** |
-| `verify_overlays.py` | Step 4: draws the labels that actually landed on disk back onto their images, for a seeded sample of 20, so you can eyeball correctness | **Yes - run second** |
-| `train_overfit.py` | Step 5: trains YOLO11n on the tiny subset with cross-image augmentation disabled, to confirm it can memorize it | **Yes - run third** |
+| File | Location | What it is | Used by the overfit check? |
+|---|---|---|---|
+| `dataset.py` | `src/` | Team's `DSECDetection` / `DSECSequence` classes - full pipeline: image + event-window + tracks per sample. Needs `torch`, `h5py`, `hdf5plugin`. | No - see below |
+| `train.py` | `src/` | Generic training-loop skeleton (`model = None`, `optimizer = None`, `train_loader = None`). Not wired to any dataset or model yet. | No |
+| `build_overfit_subset.py` | `scripts/` | Steps 1-3: picks a seeded random subset of frames across all sequences, converts `tracks.npy` boxes to YOLO format, writes an Ultralytics-ready `images/`, `labels/`, `data.yaml` | **Yes - run this first** |
+| `verify_overlays.py` | `scripts/` | Step 4: draws the labels that actually landed on disk back onto their images, for a seeded sample of 20, so you can eyeball correctness | **Yes - run second** |
+| `train_overfit_ultralytics.py` | `scripts/` | Step 5: trains YOLO11n on the tiny subset with cross-image augmentation disabled, to confirm it can memorize it | **Yes - run third** |
 
 `build_overfit_subset.py` and `verify_overlays.py` deliberately do **not**
 import `dataset.py` - this task only needs RGB images + `tracks.npy`, not
@@ -69,7 +72,7 @@ check without installing `torch`/`h5py`/`hdf5plugin` first.
 
 ```bash
 python3 -m pip install numpy opencv-python        # for build_overfit_subset.py / verify_overlays.py
-python3 -m pip install ultralytics                # for train_overfit.py (pulls in torch)
+python3 -m pip install ultralytics                # for train_overfit_ultralytics.py (pulls in torch)
 ```
 Use `python3 -m pip install ...`, not bare `pip install ...`. If you have
 multiple Python installs (conda + a venv + system Python, common on Mac),
@@ -88,7 +91,7 @@ Run from anywhere - these two scripts don't care about your current
 directory, only about the paths you pass them:
 
 ```bash
-python3 src/build_overfit_subset.py \
+python3 scripts/build_overfit_subset.py \
   --data_dir "<data_dir>" \
   --split train \
   --n_subset 200 \
@@ -128,7 +131,7 @@ their machine, in seconds - regenerating is free, copying the file isn't.
 ### 4. Verify the exported labels visually
 
 ```bash
-python3 src/verify_overlays.py \
+python3 scripts/verify_overlays.py \
   --subset_dir "<data_dir>/overfit_subset" \
   --n 20 \
   --seed 7
@@ -144,7 +147,7 @@ with one box barely tests anything.
 ### 5. Actual overfit training run
 
 ```bash
-python3 src/train_overfit.py --data "<data_dir>/overfit_subset/data.yaml"
+python3 scripts/train_overfit_ultralytics.py --data "<data_dir>/overfit_subset/data.yaml"
 ```
 
 Trains YOLO11n for 150 epochs on the 200-image subset with mosaic, mixup,
@@ -157,7 +160,7 @@ that's evidence of a labels problem, not "needs more epochs."
 (`yolo11n.pt`) and training output (`training_runs/`) **next to your
 dataset**, one level up from `overfit_subset/` - not into your current
 directory. That's deliberate: it means running this script from inside
-`src/` never dumps a weights file or a `runs/` folder into your git
+`scripts/` never dumps a weights file or a `runs/` folder into your git
 working tree, regardless of where your terminal happened to be.
 
 Results land in `<data_dir>/training_runs/overfit_check/`:

@@ -1,5 +1,5 @@
 """
-src/transforms.py
+scripts/transform_annotations.py
 Annotation transformations, coordinate mapping, small-box filtering,
 and official 8-class mapping for DSEC-Detection object detection pipeline.
 Author: Harsh Mishra (hmis0374)

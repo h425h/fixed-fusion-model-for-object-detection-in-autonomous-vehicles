@@ -1,5 +1,5 @@
 """
-Overfit sanity check:
+Overfit sanity check - hand-rolled PyTorch training loop variant.
 
 Sub-100 lines, hand-rolled. Throw one batch at it and watch the loss
 crater.
@@ -7,13 +7,17 @@ crater.
 - as simple as it gets
 - no YOLO.train(...) from ultralytics, so no COCO-format conversion
 - barebones on purpose, no fancy features
+- see train_overfit_ultralytics.py for the equivalent check built on
+  ultralytics' own YOLO.train() API instead of a manual loop
 
 Usage:
-    DATASET_DIR=/path/to/dsec python3 overfit.py
+    DATASET_DIR=/path/to/dsec python3 train_overfit_pytorch.py
 """
 
 import os
+import sys
 import time
+from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader
@@ -21,6 +25,7 @@ from tqdm import tqdm, trange
 from ultralytics import YOLO
 from ultralytics.utils import DEFAULT_CFG
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from dataset import DSECDetection, collate_fn
 
 dataset_dir = os.environ.get("DATASET_DIR", "/mnt/data/new-dsec")  # change this
