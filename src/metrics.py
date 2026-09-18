@@ -34,6 +34,13 @@ def match_predictions(
     )
 
 
+def compute_robustness_drop(clean_metrics: dict, degraded_metrics: dict, metric: str = "map50") -> float:
+    """Compute Δ_robust = clean metric - degraded metric."""
+    if metric not in clean_metrics or metric not in degraded_metrics:
+        raise KeyError(f"Metric {metric!r} must exist in both metric dictionaries")
+    return float(clean_metrics[metric] - degraded_metrics[metric])
+
+
 @torch.no_grad()
 def evaluate(model, loader, device, modality):
     model.eval()
