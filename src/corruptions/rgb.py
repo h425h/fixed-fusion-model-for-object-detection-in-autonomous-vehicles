@@ -41,7 +41,7 @@ def apply_gamma_darkening(
 def apply_overexposure(
     image: Union[torch.Tensor, np.ndarray],
     severity: int = 1,
-    scale_levels: Tuple[float, float] = (1.4, 2.0),
+    scale_levels: Tuple[float, float] = (2.5, 3.5),
     shift_levels: Tuple[float, float] = (0.05, 0.15),
 ) -> Union[torch.Tensor, np.ndarray]:
     """
