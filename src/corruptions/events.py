@@ -9,8 +9,8 @@ REQUIRED_EVENT_FIELDS = ("x", "y", "p")
 
 # Fixed experiment defaults.  They are deliberately explicit so the evaluation
 # protocol can be reproduced without relying on hidden/random configuration.
-DEFAULT_DROPOUT_RATES = (0.25, 0.50)
-DEFAULT_NOISE_DENSITIES = (0.002, 0.008)  # synthetic events / sensor pixel
+DEFAULT_DROPOUT_RATES = (0.6, 0.85)
+DEFAULT_NOISE_DENSITIES = (0.15, 0.3)  # synthetic events / sensor pixel
 DEFAULT_MISSING_FRACTIONS = (0.50, 1.00)
 
 
