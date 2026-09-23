@@ -67,9 +67,13 @@ def draw_boxes_on_image(image, boxes, is_yolo=True):
 
 def main():
     parser = argparse.ArgumentParser(description="Verify DSEC Annotation Transforms")
-    parser.add_argument("--data_dir", type=str, required=True, help="Path to DSEC dataset root")
+    parser.add_argument(
+        "--data_dir", type=str, required=True, help="Path to DSEC dataset root"
+    )
     parser.add_argument("--split", type=str, default="train")
-    parser.add_argument("--n_samples", type=int, default=20, help="Number of visual checks (>=20)")
+    parser.add_argument(
+        "--n_samples", type=int, default=20, help="Number of visual checks (>=20)"
+    )
     parser.add_argument("--out_dir", type=str, default="verification_overlays")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -89,7 +93,9 @@ def main():
     )
 
     rng = np.random.default_rng(args.seed)
-    sample_indices = rng.choice(len(dataset), size=min(args.n_samples, len(dataset)), replace=False)
+    sample_indices = rng.choice(
+        len(dataset), size=min(args.n_samples, len(dataset)), replace=False
+    )
 
     print(f"Generating {len(sample_indices)} side-by-side RGB + Event overlays...")
 
@@ -105,12 +111,16 @@ def main():
         # Render modalities with bounding boxes
         event_canvas = render_event_histogram(events, height=480, width=640)
         rgb_with_boxes = draw_boxes_on_image(img_rgb, transformed_boxes, is_yolo=True)
-        event_with_boxes = draw_boxes_on_image(event_canvas, transformed_boxes, is_yolo=True)
+        event_with_boxes = draw_boxes_on_image(
+            event_canvas, transformed_boxes, is_yolo=True
+        )
 
         # Create side-by-side comparison
         combined = np.hstack([rgb_with_boxes, event_with_boxes])
 
-        save_file = out_path / f"sample_{i:02d}_{sample['name']}_{sample['timestamp']}.png"
+        save_file = (
+            out_path / f"sample_{i:02d}_{sample['name']}_{sample['timestamp']}.png"
+        )
         cv2.imwrite(str(save_file), combined)
 
         print(

@@ -14,6 +14,7 @@ def build_detector(
     weights: str | Path,
     num_classes: int,
     device: torch.device,
+    model_name: str = "yolo11s",
 ) -> DetectionModel:
     if modality not in IN_CHANNELS:
         raise ValueError(
@@ -23,7 +24,10 @@ def build_detector(
     weights = attempt_download_asset(weights)
     ckpt = torch.load(weights, map_location="cpu", weights_only=False)
     model = DetectionModel(
-        cfg="yolo11s.yaml", ch=IN_CHANNELS[modality], nc=num_classes, verbose=False
+        cfg=f"{model_name}.yaml",
+        ch=IN_CHANNELS[modality],
+        nc=num_classes,
+        verbose=False,
     )
     model.load(ckpt, verbose=False)
     model.args = DEFAULT_CFG

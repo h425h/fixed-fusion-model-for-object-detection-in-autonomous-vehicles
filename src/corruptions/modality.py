@@ -53,7 +53,9 @@ class ModalityCorruptor:
         corruption = CORRUPTION_ALIASES.get(corruption, corruption)
         valid = RGB_CORRUPTIONS if modality == "rgb" else EVENT_CORRUPTIONS
         if corruption not in valid:
-            aliases = [alias for alias, target in CORRUPTION_ALIASES.items() if target in valid]
+            aliases = [
+                alias for alias, target in CORRUPTION_ALIASES.items() if target in valid
+            ]
             available = sorted([*valid.keys(), *aliases])
             raise ValueError(
                 f"Invalid corruption {corruption!r} for {modality}. "
@@ -80,10 +82,11 @@ class ModalityCorruptor:
         if name != "unknown" or timestamp != "unknown":
             sample_id = f"{name}|{timestamp}"
         else:
-            sample_id = "index-none" if sample_index is None else f"index-{int(sample_index)}"
+            sample_id = (
+                "index-none" if sample_index is None else f"index-{int(sample_index)}"
+            )
         payload = (
-            f"{self.seed}|{self.modality}|{self.corruption}|"
-            f"{self.severity}|{sample_id}"
+            f"{self.seed}|{self.modality}|{self.corruption}|{self.severity}|{sample_id}"
         ).encode("utf-8")
         digest = hashlib.sha256(payload).digest()
         return int.from_bytes(digest[:8], byteorder="little", signed=False)
@@ -119,4 +122,6 @@ class ModalityCorruptor:
         # original layout/range expected by the RGB corruption functions.
         rgb = cv2.cvtColor(image.astype(np.float32), cv2.COLOR_BGR2RGB)
         corrupted = self._function(rgb, severity=self.severity)
-        return cv2.cvtColor(corrupted.astype(image.dtype, copy=False), cv2.COLOR_RGB2BGR)
+        return cv2.cvtColor(
+            corrupted.astype(image.dtype, copy=False), cv2.COLOR_RGB2BGR
+        )

@@ -105,9 +105,15 @@ def apply_background_noise(
     # creation treats p > 0 as positive and everything else as negative.
     noise_p = generator.integers(0, 2, size=noise_count, dtype=np.uint8)
 
-    copied["x"] = np.concatenate((copied["x"], noise_x.astype(copied["x"].dtype, copy=False)))
-    copied["y"] = np.concatenate((copied["y"], noise_y.astype(copied["y"].dtype, copy=False)))
-    copied["p"] = np.concatenate((copied["p"], noise_p.astype(copied["p"].dtype, copy=False)))
+    copied["x"] = np.concatenate(
+        (copied["x"], noise_x.astype(copied["x"].dtype, copy=False))
+    )
+    copied["y"] = np.concatenate(
+        (copied["y"], noise_y.astype(copied["y"].dtype, copy=False))
+    )
+    copied["p"] = np.concatenate(
+        (copied["p"], noise_p.astype(copied["p"].dtype, copy=False))
+    )
 
     # Preserve optional fields (e.g. timestamps) when they exist.  Downstream
     # histogram construction only consumes x/y/p, but retaining the key keeps
@@ -118,6 +124,8 @@ def apply_background_noise(
         else:
             low = high = 0
         noise_t = generator.integers(low, high + 1, size=noise_count, dtype=np.int64)
-        copied["t"] = np.concatenate((original_t, noise_t.astype(original_t.dtype, copy=False)))
+        copied["t"] = np.concatenate(
+            (original_t, noise_t.astype(original_t.dtype, copy=False))
+        )
 
     return copied

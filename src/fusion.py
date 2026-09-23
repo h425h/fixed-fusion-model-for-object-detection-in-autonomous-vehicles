@@ -7,18 +7,20 @@ from models import build_detector
 
 class FixedFusionDetector(nn.Module):
     """
-    YOLO11s neck-level RGB/event fusion.
+    Neck-level RGB/event fusion, parameterized by model_name so any
+    supported YOLO family/size (default yolo11s) can be used.
 
-    Each modality has its own YOLO11s backbone + neck.
-    Corresponding P3/P4/P5 features are fused with fixed 0.5/0.5
-    averaging and passed through a shared YOLO Detect head.
+    Verified against the actual yolo26.yaml layer graph
+    (identical backbone/neck/head layout to yolo11.yaml).
     """
 
-    def __init__(self, weights, num_classes, device):
+    def __init__(self, weights, num_classes, device, model_name="yolo11s"):
         super().__init__()
 
-        rgb = build_detector("rgb", weights, num_classes, device)
-        event = build_detector("event", weights, num_classes, device)
+        rgb = build_detector("rgb", weights, num_classes, device, model_name=model_name)
+        event = build_detector(
+            "event", weights, num_classes, device, model_name=model_name
+        )
 
         # Keep backbone + neck from each modality.
         self.rgbBackboneNeck = nn.ModuleList(rgb.model[:23])
@@ -33,6 +35,10 @@ class FixedFusionDetector(nn.Module):
         self.nc = num_classes
         self.args = rgb.args
         self.device = device
+
+        # DetectionModel.init_criterion picks E2ELoss
+        # vs v8DetectionLoss based on this attribute
+        self.end2end = getattr(self.detect, "end2end", False)
 
     @staticmethod
     def _forwardBackboneNeck(layers, x):
@@ -52,9 +58,7 @@ class FixedFusionDetector(nn.Module):
         return y[16], y[19], y[22]
 
     def _forward(self, rgbImage, eventImage):
-        rgbP3, rgbP4, rgbP5 = self._forwardBackboneNeck(
-            self.rgbBackboneNeck, rgbImage
-        )
+        rgbP3, rgbP4, rgbP5 = self._forwardBackboneNeck(self.rgbBackboneNeck, rgbImage)
 
         eventP3, eventP4, eventP5 = self._forwardBackboneNeck(
             self.eventBackboneNeck, eventImage

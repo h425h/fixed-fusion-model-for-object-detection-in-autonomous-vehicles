@@ -13,6 +13,7 @@ import torch
 from torch.utils.data import DataLoader
 
 import sys
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from corruptions import ModalityCorruptor
@@ -35,7 +36,9 @@ CORRUPTION_MODALITY = {
 
 def load_trained_model(args, device):
     if not args.init_weights:
-        raise ValueError("--init-weights is required to construct the model before loading --checkpoint")
+        raise ValueError(
+            "--init-weights is required to construct the model before loading --checkpoint"
+        )
     init_weights = args.init_weights
     if args.modality == "fusion":
         model = FixedFusionDetector(init_weights, NUM_CLASSES, device).to(device)
@@ -43,7 +46,11 @@ def load_trained_model(args, device):
         model = build_detector(args.modality, init_weights, NUM_CLASSES, device)
 
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
-    state_dict = checkpoint["model"] if isinstance(checkpoint, dict) and "model" in checkpoint else checkpoint
+    state_dict = (
+        checkpoint["model"]
+        if isinstance(checkpoint, dict) and "model" in checkpoint
+        else checkpoint
+    )
     model.load_state_dict(state_dict)
     model.eval()
     return model
@@ -82,7 +89,9 @@ def parse_args():
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--split", default="test")
     parser.add_argument("--modality", choices=["rgb", "event", "fusion"], required=True)
-    parser.add_argument("--checkpoint", required=True, help="trained checkpoint from src/train.py")
+    parser.add_argument(
+        "--checkpoint", required=True, help="trained checkpoint from src/train.py"
+    )
     parser.add_argument(
         "--init-weights",
         required=True,

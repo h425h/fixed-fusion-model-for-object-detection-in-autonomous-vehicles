@@ -35,7 +35,10 @@ def apply_gamma_darkening(
         return np.clip(image, 0.0, 1.0) ** gamma
     else:
         # Fallback for plain Python lists
-        return [[[max(0.0, min(1.0, val)) ** gamma for val in pixel] for pixel in row] for row in image]
+        return [
+            [[max(0.0, min(1.0, val)) ** gamma for val in pixel] for pixel in row]
+            for row in image
+        ]
 
 
 def apply_overexposure(
@@ -69,4 +72,10 @@ def apply_overexposure(
         return np.clip(image * scale + shift, 0.0, 1.0)
     else:
         # Fallback for plain Python lists
-        return [[[min(1.0, max(0.0, val * scale + shift)) for val in pixel] for pixel in row] for row in image]
+        return [
+            [
+                [min(1.0, max(0.0, val * scale + shift)) for val in pixel]
+                for pixel in row
+            ]
+            for row in image
+        ]

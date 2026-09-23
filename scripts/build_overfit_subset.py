@@ -23,6 +23,7 @@ Layout produced (Ultralytics-compatible):
         data.yaml
         manifest.json                            # seed + exact indices + drop stats
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -60,7 +61,8 @@ def discover_sequences(data_dir: Path, split: str):
     if not split_dir.is_dir():
         raise FileNotFoundError(f"Split directory not found: {split_dir}")
     seq_dirs = sorted(
-        d for d in split_dir.iterdir()
+        d
+        for d in split_dir.iterdir()
         if d.is_dir() and (d / "images/timestamps.txt").is_file()
     )
     if not seq_dirs:
@@ -139,8 +141,12 @@ def main():
     print(f"Selected {len(subset_idx)} global indices (seed={args.seed})")
 
     repeat_idx = get_subset_global_indices(n_total, args.n_subset, args.seed)
-    assert subset_idx == repeat_idx, "Seeded sampling is not reproducible - fix before trusting anything downstream."
-    print("Reproducibility self-check passed: re-running the same seed gives identical indices.")
+    assert subset_idx == repeat_idx, (
+        "Seeded sampling is not reproducible - fix before trusting anything downstream."
+    )
+    print(
+        "Reproducibility self-check passed: re-running the same seed gives identical indices."
+    )
 
     total_boxes_written = 0
     total_boxes_dropped = 0
@@ -161,7 +167,9 @@ def main():
         s, e = seq["frame_to_track_slices"][target_frame]
         frame_tracks = seq["tracks"][s:e]
 
-        yolo_lines, n_dropped, class_ids = convert_and_filter_boxes(frame_tracks, img_w, img_h)
+        yolo_lines, n_dropped, class_ids = convert_and_filter_boxes(
+            frame_tracks, img_w, img_h
+        )
         total_boxes_dropped += n_dropped
         total_boxes_written += len(yolo_lines)
         if len(yolo_lines) == 0:
@@ -171,16 +179,20 @@ def main():
 
         stem = f"{seq['name']}_{target_frame:06d}"
         cv2.imwrite(str(images_out / f"{stem}.png"), image)
-        (labels_out / f"{stem}.txt").write_text("\n".join(yolo_lines) + ("\n" if yolo_lines else ""))
+        (labels_out / f"{stem}.txt").write_text(
+            "\n".join(yolo_lines) + ("\n" if yolo_lines else "")
+        )
 
-        manifest_frames.append({
-            "global_idx": int(global_idx),
-            "sequence": seq["name"],
-            "frame_idx": int(target_frame),
-            "stem": stem,
-            "n_boxes_written": len(yolo_lines),
-            "n_boxes_dropped": n_dropped,
-        })
+        manifest_frames.append(
+            {
+                "global_idx": int(global_idx),
+                "sequence": seq["name"],
+                "frame_idx": int(target_frame),
+                "stem": stem,
+                "n_boxes_written": len(yolo_lines),
+                "n_boxes_dropped": n_dropped,
+            }
+        )
 
     nc = (max(class_histogram.keys()) + 1) if class_histogram else 1
     data_yaml_path = out_dir / "data.yaml"
@@ -207,10 +219,14 @@ def main():
 
     print()
     print(f"Wrote {len(subset_idx)} images/labels to {out_dir}")
-    print(f"Boxes written: {total_boxes_written}, dropped (degenerate/out-of-bounds after clip): {total_boxes_dropped}")
+    print(
+        f"Boxes written: {total_boxes_written}, dropped (degenerate/out-of-bounds after clip): {total_boxes_dropped}"
+    )
     print(f"Frames with zero boxes (background-only): {frames_with_zero_boxes}")
     print(f"Class histogram: {manifest['class_histogram']}")
-    print(f"nc set to {nc} in data.yaml with PLACEHOLDER names (class_0..class_{nc-1}) - fill in real names once your team locks the DSEC-Detection class list.")
+    print(
+        f"nc set to {nc} in data.yaml with PLACEHOLDER names (class_0..class_{nc - 1}) - fill in real names once your team locks the DSEC-Detection class list."
+    )
     print(f"Manifest (seed + exact frames + drop stats): {out_dir / 'manifest.json'}")
 
 
