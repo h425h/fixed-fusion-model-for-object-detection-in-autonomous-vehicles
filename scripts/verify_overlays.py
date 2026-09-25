@@ -7,6 +7,7 @@ the export script ran without crashing.
 Usage:
     python verify_overlays.py --subset_dir "/path/to/DSEC dataset/overfit_subset" --n 20 --seed 7
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -31,9 +32,21 @@ def draw_yolo_label(image, label_path, class_names=None):
         x2 = int((cx + bw / 2) * w)
         y2 = int((cy + bh / 2) * h)
 
-        label = class_names[cls_id] if class_names and cls_id < len(class_names) else f"C{cls_id}"
+        label = (
+            class_names[cls_id]
+            if class_names and cls_id < len(class_names)
+            else f"C{cls_id}"
+        )
         cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 1)
-        cv2.putText(vis, label, (x1, max(10, y1 - 3)), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
+        cv2.putText(
+            vis,
+            label,
+            (x1, max(10, y1 - 3)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.4,
+            (0, 255, 0),
+            1,
+        )
 
     return vis
 
@@ -74,14 +87,22 @@ def main():
         vis = draw_yolo_label(image, label_path)
         out_path = out_dir / f"{stem}_overlay.png"
         cv2.imwrite(str(out_path), vis)
-        n_boxes = sum(1 for _ in label_path.read_text().strip().splitlines()) if label_path.stat().st_size else 0
+        n_boxes = (
+            sum(1 for _ in label_path.read_text().strip().splitlines())
+            if label_path.stat().st_size
+            else 0
+        )
         print(f"  {stem}: {n_boxes} box(es) -> {out_path.name}")
 
     print()
     print(f"Done. Open every file in {out_dir} and check:")
     print("  - every box sits tightly on a real object, no visible offset")
-    print("  - no box is comically oversized/undersized (a sign the normalization is off)")
-    print("  - the (expected) zero-box frame, if it's in your sample, really has no objects in it")
+    print(
+        "  - no box is comically oversized/undersized (a sign the normalization is off)"
+    )
+    print(
+        "  - the (expected) zero-box frame, if it's in your sample, really has no objects in it"
+    )
 
 
 if __name__ == "__main__":

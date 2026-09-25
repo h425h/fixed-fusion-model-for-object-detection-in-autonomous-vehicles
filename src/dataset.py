@@ -82,6 +82,7 @@ class DSECSequence:
             "x": xs[exact_mask],
             "y": ys[exact_mask],
             "p": ps[exact_mask],
+            "t": ts[exact_mask],
         }
 
     @cached_property
@@ -108,8 +109,9 @@ class DSECSequence:
 
 
 class DSECDetection(Dataset):
-    def __init__(self, data_dir: str, split: str = "train"):
+    def __init__(self, data_dir: str, split: str = "train", corruptor=None):
         super().__init__()
+        self.corruptor = corruptor
         assert split in ["train", "val", "test"]
         self.data_dir = Path(data_dir) / split
 
@@ -149,6 +151,9 @@ class DSECDetection(Dataset):
             "timestamp": sequence.timestamps[target_frame],
             "name": sequence.name,
         }
+
+        if self.corruptor is not None:
+            output = self.corruptor(output, sample_index=idx)
 
         return output
 
