@@ -136,7 +136,14 @@ def evaluate(model, loader, device, modality):
     metrics_car_ped.process()
     precision_cp, recall_cp, map50_cp, map50_95_cp = metrics_car_ped.mean_results()
 
+    # AP@0.5 per class, for the classes that actually appeared.
+    per_class = {
+        f"ap50_{CLASS_NAMES[int(c)]}": float(metrics.class_result(i)[2])
+        for i, c in enumerate(metrics.ap_class_index)
+    }
+
     return {
+        **per_class,
         "precision": precision,
         "recall": recall,
         "map50": map50,
