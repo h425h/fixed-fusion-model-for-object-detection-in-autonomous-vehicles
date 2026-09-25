@@ -8,6 +8,8 @@ import cv2
 import torch
 from torch.utils.data import Dataset
 
+from gating import INDICATOR_NAMES, gate_sample
+
 CLASS_NAMES = [
     "pedestrian",
     "rider",
@@ -189,13 +191,22 @@ def build_event_histogram(events, height=480, width=640):
     return hist
 
 
-def collate_fn(batch):
+def collate_fn(batch, gate=None):
+    """Collate a batch. Pass a GateConfig as `gate` to also emit blend weights."""
     batch_rgbs = []
     batch_events = []
     batch_boxes = []
+    batch_alphas = []
+    batch_indicators = []
     img_h, img_w = batch[0]["image"].shape[:2]
 
     for i, sample in enumerate(batch):
+        # Read the frame and the raw window before the histogram normalises them.
+        if gate is not None:
+            alpha, indicators = gate_sample(sample["image"], sample["events"], gate)
+            batch_alphas.append(alpha)
+            batch_indicators.append([indicators[name] for name in INDICATOR_NAMES])
+
         # process RGB images
         img = sample["image"]
         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
@@ -250,4 +261,10 @@ def collate_fn(batch):
     batch_events = torch.stack(batch_events, dim=0)
     batch_boxes = torch.cat(batch_boxes, dim=0)
 
-    return {"rgb": batch_rgbs, "event": batch_events, "target": batch_boxes}
+    collated = {"rgb": batch_rgbs, "event": batch_events, "target": batch_boxes}
+
+    if gate is not None:
+        collated["alpha"] = torch.tensor(batch_alphas, dtype=torch.float32)
+        collated["indicators"] = torch.tensor(batch_indicators, dtype=torch.float32)
+
+    return collated

@@ -59,8 +59,10 @@ class GateConfig:
     # RMS contrast is divided by this reference, then capped at 1.
     contrast_ref: float = 0.18
 
-    # Events per sensor pixel in the window.
-    density_band: tuple[float, float, float, float] = (0.0, 0.05, 0.40, 1.20)
+    # Events per sensor pixel in the window. Bounds are the clean-data 1st, 5th,
+    # 95th and 99th percentiles; these are from a small sample and are replaced
+    # by a full calibration run.
+    density_band: tuple[float, float, float, float] = (0.45, 0.70, 5.00, 5.60)
 
     epsilon: float = 1e-6
     alpha_clamp: tuple[float, float] = (0.1, 0.9)
