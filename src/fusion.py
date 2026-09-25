@@ -57,41 +57,53 @@ class FixedFusionDetector(nn.Module):
 
         return y[16], y[19], y[22]
 
-    def _forward(self, rgbImage, eventImage):
+    def _forward(self, rgbImage, eventImage, alpha=None):
         rgbP3, rgbP4, rgbP5 = self._forwardBackboneNeck(self.rgbBackboneNeck, rgbImage)
 
         eventP3, eventP4, eventP5 = self._forwardBackboneNeck(
             self.eventBackboneNeck, eventImage
         )
 
-        fusedP3 = 0.5 * rgbP3 + 0.5 * eventP3
-        fusedP4 = 0.5 * rgbP4 + 0.5 * eventP4
-        fusedP5 = 0.5 * rgbP5 + 0.5 * eventP5
+        # alpha=None keeps the fixed even blend. A per-sample alpha arrives as
+        # (B,) and is reshaped to broadcast over channels and space.
+        if alpha is None:
+            rgbWeight = 0.5
+        else:
+            rgbWeight = torch.as_tensor(
+                alpha, dtype=rgbP3.dtype, device=rgbP3.device
+            ).reshape(-1, 1, 1, 1)
+        eventWeight = 1.0 - rgbWeight
+
+        fusedP3 = rgbWeight * rgbP3 + eventWeight * eventP3
+        fusedP4 = rgbWeight * rgbP4 + eventWeight * eventP4
+        fusedP5 = rgbWeight * rgbP5 + eventWeight * eventP5
 
         return self.detect([fusedP3, fusedP4, fusedP5])
 
     def forward(self, x, *args, **kwargs):
         """
         Training:
-            x is a dict containing imgRgb, imgEvent and labels.
+            x is a dict containing imgRgb, imgEvent and labels, and optionally
+            alpha to weight the blend per sample.
 
         Inference:
-            x is a tuple/list (rgbImage, eventImage).
+            x is a tuple/list (rgbImage, eventImage) or (rgbImage, eventImage, alpha).
         """
         if isinstance(x, dict):
             if "imgRgb" not in x or "imgEvent" not in x:
                 raise KeyError("Fusion batch requires 'imgRgb' and 'imgEvent'.")
 
-            preds = self._forward(x["imgRgb"], x["imgEvent"])
+            preds = self._forward(x["imgRgb"], x["imgEvent"], x.get("alpha"))
 
             if self.criterion is None:
                 self.criterion = DetectionModel.init_criterion(self)
 
             return self.criterion(preds, x)
 
-        if isinstance(x, (tuple, list)) and len(x) == 2:
-            return self._forward(x[0], x[1])
+        if isinstance(x, (tuple, list)) and len(x) in (2, 3):
+            return self._forward(*x)
 
         raise TypeError(
-            "Fusion model expects a training dict or (rgbImage, eventImage)."
+            "Fusion model expects a training dict, (rgbImage, eventImage), "
+            "or (rgbImage, eventImage, alpha)."
         )

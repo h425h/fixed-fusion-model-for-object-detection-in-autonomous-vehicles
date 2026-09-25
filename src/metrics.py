@@ -55,11 +55,15 @@ def evaluate(model, loader, device, modality):
     for batch in tqdm(loader, desc="[val]", unit="batch", leave=False):
         targets = batch["target"].to(device, non_blocking=True)
 
-        if modality == "fusion":
+        if modality in ("fusion", "gated"):
             rgb = batch["rgb"].to(device, non_blocking=True)
             event = batch["event"].to(device, non_blocking=True)
             img_h, img_w = rgb.shape[-2:]
-            preds = model((rgb, event))
+            alpha = batch.get("alpha")
+            if alpha is None:
+                preds = model((rgb, event))
+            else:
+                preds = model((rgb, event, alpha.to(device, non_blocking=True)))
         else:
             imgs = batch[modality].to(device, non_blocking=True)
             img_h, img_w = imgs.shape[-2:]
