@@ -39,6 +39,15 @@ INDICATOR_NAMES = (
 RGB_INDICATORS = ("q_brightness", "q_saturation", "q_contrast")
 EVENT_INDICATORS = ("q_density", "q_polarity")
 
+# The unmapped quantity behind each indicator, in the same order.
+MEASURE_NAMES = (
+    "brightness",
+    "clip_fraction",
+    "contrast",
+    "density",
+    "polarity_balance",
+)
+
 
 @dataclass
 class GateConfig:
@@ -164,54 +173,88 @@ def luma(image: np.ndarray) -> np.ndarray:
     return np.clip(y, 0.0, 1.0)
 
 
-def q_brightness(y: np.ndarray, cfg: GateConfig) -> float:
-    """Drops when the frame is very dark or very bright."""
-    return _trapezoid(float(y.mean()), *cfg.brightness_band)
+def raw_measures(
+    image: np.ndarray,
+    events: Mapping[str, np.ndarray],
+    cfg: Optional[GateConfig] = None,
+) -> dict[str, float]:
+    """The five unmapped quantities, before any threshold is applied.
 
+    This is the only place each quantity is measured, so calibration and
+    scoring can never disagree about what they mean.
 
-def q_saturation(y: np.ndarray, cfg: GateConfig) -> float:
-    """Drops as blown highlights and crushed blacks take over the frame."""
-    clipped = int(np.count_nonzero((y <= cfg.clip_low) | (y >= cfg.clip_high)))
-    return float(np.clip(1.0 - (clipped / y.size) / cfg.clip_max, 0.0, 1.0))
-
-
-def q_contrast(y: np.ndarray, cfg: GateConfig) -> float:
-    """RMS contrast relative to a clean-data reference."""
-    return float(np.clip(float(y.std()) / cfg.contrast_ref, 0.0, 1.0))
-
-
-def q_density(events: Mapping[str, np.ndarray], cfg: GateConfig) -> float:
-    """Events per sensor pixel, banded so too few and too many both score low.
-
-    Read from the raw window, before build_event_histogram's per-sample
-    max-normalisation removes absolute density.
+    image  - the RGB frame as the dataset yields it, after any corruption.
+    events - the raw event window, before build_event_histogram's per-sample
+             max-normalisation removes absolute density.
     """
-    count = int(np.asarray(events["x"]).size)
-    if count == 0:
-        return 0.0
+    cfg = cfg or GateConfig()
+    y = luma(image)
+    clipped = int(np.count_nonzero((y <= cfg.clip_low) | (y >= cfg.clip_high)))
 
-    density = count / float(cfg.height * cfg.width)
+    p = np.asarray(events["p"])
+    positive = int(np.count_nonzero(p > 0))
+
+    density = int(np.asarray(events["x"]).size) / float(cfg.height * cfg.width)
     if cfg.normalise_density_by_window:
         t = np.asarray(events.get("t", ()))
         if t.size > 1:
             window_us = float(t.max()) - float(t.min())
             if window_us > 0:
                 density *= 50_000.0 / window_us
+
+    return {
+        "brightness": float(y.mean()),
+        "clip_fraction": clipped / y.size,
+        "contrast": float(y.std()),
+        "density": density,
+        "polarity_balance": (
+            1.0 - abs(positive - (p.size - positive)) / p.size if p.size else 0.0
+        ),
+    }
+
+
+def q_brightness(brightness: float, cfg: GateConfig) -> float:
+    """Drops when the frame is very dark or very bright."""
+    return _trapezoid(brightness, *cfg.brightness_band)
+
+
+def q_saturation(clip_fraction: float, cfg: GateConfig) -> float:
+    """Drops as blown highlights and crushed blacks take over the frame."""
+    return float(np.clip(1.0 - clip_fraction / cfg.clip_max, 0.0, 1.0))
+
+
+def q_contrast(contrast: float, cfg: GateConfig) -> float:
+    """RMS contrast relative to a clean-data reference."""
+    return float(np.clip(contrast / cfg.contrast_ref, 0.0, 1.0))
+
+
+def q_density(density: float, cfg: GateConfig) -> float:
+    """Events per sensor pixel, banded so too few and too many both score low."""
     return _trapezoid(density, *cfg.density_band)
 
 
-def q_polarity(events: Mapping[str, np.ndarray]) -> float:
-    """Positive/negative event balance.
+def q_polarity(polarity_balance: float) -> float:
+    """Positive/negative event balance, already in [0, 1].
 
     Note that uniformly random noise polarity pushes the balance towards
     50/50, so this score rises under background noise; density is the
     indicator that detects noise.
     """
-    p = np.asarray(events["p"])
-    if p.size == 0:
-        return 0.0
-    pos = int(np.count_nonzero(p > 0))
-    return float(1.0 - abs(pos - (p.size - pos)) / p.size)
+    return float(polarity_balance)
+
+
+def score_measures(
+    raw: Mapping[str, float], cfg: Optional[GateConfig] = None
+) -> dict[str, float]:
+    """Map the raw measures onto the five [0, 1] indicator scores."""
+    cfg = cfg or GateConfig()
+    return {
+        "q_brightness": q_brightness(raw["brightness"], cfg),
+        "q_saturation": q_saturation(raw["clip_fraction"], cfg),
+        "q_contrast": q_contrast(raw["contrast"], cfg),
+        "q_density": q_density(raw["density"], cfg),
+        "q_polarity": q_polarity(raw["polarity_balance"]),
+    }
 
 
 def compute_indicators(
@@ -219,20 +262,9 @@ def compute_indicators(
     events: Mapping[str, np.ndarray],
     cfg: Optional[GateConfig] = None,
 ) -> dict[str, float]:
-    """All five indicators for one frame.
-
-    image  - the RGB frame as the dataset yields it, after any corruption.
-    events - the raw event window, before histogram normalisation.
-    """
+    """All five indicators for one frame."""
     cfg = cfg or GateConfig()
-    y = luma(image)
-    return {
-        "q_brightness": q_brightness(y, cfg),
-        "q_saturation": q_saturation(y, cfg),
-        "q_contrast": q_contrast(y, cfg),
-        "q_density": q_density(events, cfg),
-        "q_polarity": q_polarity(events),
-    }
+    return score_measures(raw_measures(image, events, cfg), cfg)
 
 
 def compute_alpha(
