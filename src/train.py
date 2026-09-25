@@ -9,6 +9,7 @@ Usage:
 import argparse
 import csv
 import random
+from functools import partial
 import time
 from contextlib import nullcontext
 from pathlib import Path
@@ -20,6 +21,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from dataset import NUM_CLASSES, DSECDetection, collate_fn
+from gating import GateConfig
 from fusion import FixedFusionDetector
 from metrics import evaluate
 from models import build_detector
@@ -99,13 +101,15 @@ def build_dataloaders(args, device: torch.device):
     train_set = DSECDetection(data_dir=args.data_dir, split="train")
     val_set = DSECDetection(data_dir=args.data_dir, split="val")
     pin_memory = device.type == "cuda"
+    gate = GateConfig.from_json(args.gate_config) if args.gate_config else None
+    collate = partial(collate_fn, gate=gate) if gate else collate_fn
 
     train_loader = DataLoader(
         train_set,
         batch_size=args.batch_size,
         shuffle=True,
         num_workers=args.workers,
-        collate_fn=collate_fn,
+        collate_fn=collate,
         pin_memory=pin_memory,
         drop_last=True,
         persistent_workers=args.workers > 0,
@@ -115,7 +119,7 @@ def build_dataloaders(args, device: torch.device):
         batch_size=args.batch_size,
         shuffle=False,
         num_workers=args.workers,
-        collate_fn=collate_fn,
+        collate_fn=collate,
         pin_memory=pin_memory,
         persistent_workers=args.workers > 0,
     )
@@ -124,14 +128,17 @@ def build_dataloaders(args, device: torch.device):
 
 def to_yolo_batch(batch: dict, modality: str, device: torch.device) -> dict:
     targets = batch["target"].to(device, non_blocking=True)
-    if modality == "fusion":
-        return {
+    if modality in ("fusion", "gated"):
+        yolo_batch = {
             "imgRgb": batch["rgb"].to(device, non_blocking=True),
             "imgEvent": batch["event"].to(device, non_blocking=True),
             "batch_idx": targets[:, 0],
             "cls": targets[:, 1:2],
             "bboxes": targets[:, 2:6],
         }
+        if "alpha" in batch:
+            yolo_batch["alpha"] = batch["alpha"].to(device, non_blocking=True)
+        return yolo_batch
 
     return {
         "img": batch[modality].to(device, non_blocking=True),
@@ -209,7 +216,10 @@ def parse_args():
         help="model family+size, e.g. yolo11s, yolo26s - used as both the .yaml config name and, "
         "unless --weights is given, the default .pt weights name",
     )
-    p.add_argument("--modality", choices=["rgb", "event", "fusion"], required=True)
+    p.add_argument(
+        "--modality", choices=["rgb", "event", "fusion", "gated"], required=True
+    )
+    p.add_argument("--gate-config", default=None, help="calibrated gate thresholds")
     p.add_argument("--data-dir", required=True)
     p.add_argument(
         "--weights",
@@ -270,7 +280,7 @@ def main():
     )
 
     train_loader, val_loader = build_dataloaders(args, device)
-    if args.modality == "fusion":
+    if args.modality in ("fusion", "gated"):
         model = FixedFusionDetector(
             args.weights, NUM_CLASSES, device, model_name=args.model
         ).to(device)
