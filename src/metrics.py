@@ -34,6 +34,15 @@ def match_predictions(
     )
 
 
+def compute_robustness_drop(
+    clean_metrics: dict, degraded_metrics: dict, metric: str = "map50"
+) -> float:
+    """Compute Δ_robust = clean metric - degraded metric."""
+    if metric not in clean_metrics or metric not in degraded_metrics:
+        raise KeyError(f"Metric {metric!r} must exist in both metric dictionaries")
+    return float(clean_metrics[metric] - degraded_metrics[metric])
+
+
 @torch.no_grad()
 def evaluate(model, loader, device, modality):
     model.eval()
@@ -46,11 +55,15 @@ def evaluate(model, loader, device, modality):
     for batch in tqdm(loader, desc="[val]", unit="batch", leave=False):
         targets = batch["target"].to(device, non_blocking=True)
 
-        if modality == "fusion":
+        if modality in ("fusion", "gated"):
             rgb = batch["rgb"].to(device, non_blocking=True)
             event = batch["event"].to(device, non_blocking=True)
             img_h, img_w = rgb.shape[-2:]
-            preds = model((rgb, event))
+            alpha = batch.get("alpha")
+            if alpha is None:
+                preds = model((rgb, event))
+            else:
+                preds = model((rgb, event, alpha.to(device, non_blocking=True)))
         else:
             imgs = batch[modality].to(device, non_blocking=True)
             img_h, img_w = imgs.shape[-2:]
@@ -123,7 +136,14 @@ def evaluate(model, loader, device, modality):
     metrics_car_ped.process()
     precision_cp, recall_cp, map50_cp, map50_95_cp = metrics_car_ped.mean_results()
 
+    # AP@0.5 per class, for the classes that actually appeared.
+    per_class = {
+        f"ap50_{CLASS_NAMES[int(c)]}": float(metrics.class_result(i)[2])
+        for i, c in enumerate(metrics.ap_class_index)
+    }
+
     return {
+        **per_class,
         "precision": precision,
         "recall": recall,
         "map50": map50,

@@ -54,9 +54,7 @@ class DSECAnnotationTransform:
         self.class_mapping = class_mapping
         self.to_yolo = to_yolo_format
 
-    def __call__(
-        self, tracks: np.ndarray
-    ) -> Tuple[np.ndarray, Dict[str, int]]:
+    def __call__(self, tracks: np.ndarray) -> Tuple[np.ndarray, Dict[str, int]]:
         """
         Args:
             tracks: Structured array from tracks.npy (keys: 't', 'x', 'y', 'w', 'h', 'class_id', etc.)

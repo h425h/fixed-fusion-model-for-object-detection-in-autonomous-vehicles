@@ -16,6 +16,7 @@ Usage:
         --weights runs/detect/overfit_check/weights/best.pt \
         --max_samples 200
 """
+
 import argparse
 import functools
 import json
@@ -46,6 +47,7 @@ class OverfitSubsetDataset(Dataset):
     Used to compare evaluation-time mAP against the mAP obtained during
     the overfit training experiment.
     """
+
     def __init__(self, sequence_path: str, manifest_path: str):
         self.seq = DSECSequence(Path(sequence_path))
         manifest = json.loads(Path(manifest_path).read_text())
@@ -60,7 +62,12 @@ class OverfitSubsetDataset(Dataset):
         image = cv2.imread(str(image_path))
         idx0, idx1 = self.seq.frame_to_track_slices[target_frame]
         tracks = self.seq.tracks[idx0:idx1]
-        return {"image": image, "tracks": tracks, "timestamp": self.seq.timestamps[target_frame], "name": self.seq.name}
+        return {
+            "image": image,
+            "tracks": tracks,
+            "timestamp": self.seq.timestamps[target_frame],
+            "name": self.seq.name,
+        }
 
 
 # ====================================================================
@@ -68,14 +75,22 @@ class OverfitSubsetDataset(Dataset):
 # ====================================================================
 class DummyDataset(Dataset):
     """Generates fake images and random bounding boxes for testing."""
+
     def __init__(self, num_samples=50, img_size=(480, 640)):
         self.num_samples = num_samples
         self.img_h, self.img_w = img_size
         # Mimic the track dtype from DSEC
-        self.track_dtype = np.dtype([
-            ('x', 'f4'), ('y', 'f4'), ('w', 'f4'), ('h', 'f4'),
-            ('class_id', 'i4'), ('track_id', 'i4'), ('t', 'i8')
-        ])
+        self.track_dtype = np.dtype(
+            [
+                ("x", "f4"),
+                ("y", "f4"),
+                ("w", "f4"),
+                ("h", "f4"),
+                ("class_id", "i4"),
+                ("track_id", "i4"),
+                ("t", "i8"),
+            ]
+        )
 
     def __len__(self):
         return self.num_samples
@@ -95,11 +110,13 @@ class DummyDataset(Dataset):
             cls_id = np.random.randint(0, len(CLASS_NAMES))
             track = np.array([(x, y, w, h, cls_id, 0, 0)], dtype=self.track_dtype)
             tracks.append(track)
-        tracks = np.concatenate(tracks) if tracks else np.array([], dtype=self.track_dtype)
+        tracks = (
+            np.concatenate(tracks) if tracks else np.array([], dtype=self.track_dtype)
+        )
 
         return {
             "image": image,
-            "events": {},          # dummy events – not used by evaluator
+            "events": {},  # dummy events – not used by evaluator
             "tracks": tracks,
             "timestamp": 0,
             "name": "dummy",
@@ -111,6 +128,7 @@ class DummyDataset(Dataset):
 # ====================================================================
 class SingleSequenceDataset(Dataset):
     """Loads a single DSEC sequence, using our own glob for images."""
+
     def __init__(self, sequence_path: str):
         self.seq = DSECSequence(Path(sequence_path))
         # Locate the image directory
@@ -159,13 +177,14 @@ class MultiSequenceDataset(Dataset):
     Loads all sequences inside a given split folder (e.g., 'test' or 'train').
     Skips sequences that have no PNG images.
     """
+
     def __init__(self, data_dir: str, split: str = "test"):
         self.base_path = Path(data_dir) / split
         if not self.base_path.exists():
             raise FileNotFoundError(f"Split directory not found: {self.base_path}")
 
-        self.sequences = []       # list of dicts: {seq, png_files, num_frames}
-        self.cumulative_lens = [] # cumulative sum of frame counts
+        self.sequences = []  # list of dicts: {seq, png_files, num_frames}
+        self.cumulative_lens = []  # cumulative sum of frame counts
 
         for seq_dir in sorted(self.base_path.iterdir()):
             if not seq_dir.is_dir():
@@ -182,27 +201,31 @@ class MultiSequenceDataset(Dataset):
 
                 png_files = sorted(img_base.rglob("*.png"))
                 if len(png_files) < 2:
-                    print(f"Skipping {seq_dir.name}: only {len(png_files)} images found (need at least 2)")
+                    print(
+                        f"Skipping {seq_dir.name}: only {len(png_files)} images found (need at least 2)"
+                    )
                     continue
 
                 # Number of usable frames = min(timestamps-1, images-1)
                 num_frames = len(seq)  # this is len(timestamps) - 1
                 if num_frames > len(png_files) - 1:
-                    print(f"Warning: {seq_dir.name} has {len(png_files)} images but {num_frames+1} timestamps. Clamping.")
+                    print(
+                        f"Warning: {seq_dir.name} has {len(png_files)} images but {num_frames + 1} timestamps. Clamping."
+                    )
                     num_frames = len(png_files) - 1
 
                 if num_frames <= 0:
                     print(f"Skipping {seq_dir.name}: no valid frame pairs")
                     continue
 
-                self.sequences.append({
-                    "seq": seq,
-                    "png_files": png_files,
-                    "num_frames": num_frames
-                })
+                self.sequences.append(
+                    {"seq": seq, "png_files": png_files, "num_frames": num_frames}
+                )
                 self.cumulative_lens.append(num_frames)
 
-                print(f"Added {seq_dir.name}: {num_frames} samples, {len(png_files)} images")
+                print(
+                    f"Added {seq_dir.name}: {num_frames} samples, {len(png_files)} images"
+                )
 
             except Exception as e:
                 print(f"Skipping {seq_dir.name}: {e}")
@@ -256,15 +279,24 @@ def yolo_predict(sample, model):
     results = model.predict(image, conf=0.001, verbose=False)[0]
 
     preds = []
-    for box, score, cls in zip(results.boxes.xyxy.tolist(),
-                                 results.boxes.conf.tolist(),
-                                 results.boxes.cls.int().tolist()):
+    for box, score, cls in zip(
+        results.boxes.xyxy.tolist(),
+        results.boxes.conf.tolist(),
+        results.boxes.cls.int().tolist(),
+    ):
         x1, y1, x2, y2 = box
-        preds.append({
-            "bbox": [x1, y1, x2 - x1, y2 - y1],   # COCO format: x, y, w, h — NOT xyxy
-            "score": float(score),
-            "category_id": int(cls) + 1,           # COCO is 1-indexed
-        })
+        preds.append(
+            {
+                "bbox": [
+                    x1,
+                    y1,
+                    x2 - x1,
+                    y2 - y1,
+                ],  # COCO format: x, y, w, h — NOT xyxy
+                "score": float(score),
+                "category_id": int(cls) + 1,  # COCO is 1-indexed
+            }
+        )
     return preds
 
 
@@ -285,11 +317,13 @@ def dummy_predict(sample):
         score = np.random.uniform(0.2, 0.9)
         cls = np.random.randint(0, len(CLASS_NAMES))
 
-        preds.append({
-            "bbox": [float(x), float(y), float(box_w), float(box_h)],
-            "score": float(score),
-            "category_id": int(cls + 1)  # COCO uses 1-based IDs
-        })
+        preds.append(
+            {
+                "bbox": [float(x), float(y), float(box_w), float(box_h)],
+                "score": float(score),
+                "category_id": int(cls + 1),  # COCO uses 1-based IDs
+            }
+        )
     return preds
 
 
@@ -305,11 +339,7 @@ def build_coco_ground_truth(dataset, class_names):
         sample = dataset[idx]
         img = sample["image"]
         h, w = img.shape[:2]
-        images.append({
-            "id": idx,
-            "width": int(w),
-            "height": int(h)
-        })
+        images.append({"id": idx, "width": int(w), "height": int(h)})
 
         tracks = sample["tracks"]
         if len(tracks) > 0:
@@ -321,21 +351,23 @@ def build_coco_ground_truth(dataset, class_names):
                 cls_id = int(track["class_id"])
                 cat_id = cls_id + 1
 
-                annotations.append({
-                    "id": ann_id,
-                    "image_id": idx,
-                    "bbox": [x, y, w_box, h_box],
-                    "category_id": cat_id,
-                    "area": float(w_box * h_box),
-                    "iscrowd": 0
-                })
+                annotations.append(
+                    {
+                        "id": ann_id,
+                        "image_id": idx,
+                        "bbox": [x, y, w_box, h_box],
+                        "category_id": cat_id,
+                        "area": float(w_box * h_box),
+                        "iscrowd": 0,
+                    }
+                )
                 ann_id += 1
 
     categories = [{"id": i + 1, "name": name} for i, name in enumerate(class_names)]
     coco_gt_dict = {
         "images": images,
         "annotations": annotations,
-        "categories": categories
+        "categories": categories,
     }
 
     coco_gt = COCO()
@@ -344,7 +376,9 @@ def build_coco_ground_truth(dataset, class_names):
     return coco_gt
 
 
-def draw_dual_overlay(image, gt_boxes, gt_labels, pred_boxes, pred_scores, pred_labels, class_names):
+def draw_dual_overlay(
+    image, gt_boxes, gt_labels, pred_boxes, pred_scores, pred_labels, class_names
+):
     vis = image.copy()
 
     # Ground truth in GREEN
@@ -352,8 +386,15 @@ def draw_dual_overlay(image, gt_boxes, gt_labels, pred_boxes, pred_scores, pred_
         x1, y1, x2, y2 = [int(v) for v in box]
         label = class_names[cls] if cls < len(class_names) else f"C{cls}"
         cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        cv2.putText(vis, f"GT:{label}", (x1, max(10, y1 - 5)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
+        cv2.putText(
+            vis,
+            f"GT:{label}",
+            (x1, max(10, y1 - 5)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.4,
+            (0, 255, 0),
+            1,
+        )
 
     # Predictions in RED — only show reasonably confident ones for readability
     for box, score, cls in zip(pred_boxes, pred_scores, pred_labels):
@@ -362,8 +403,15 @@ def draw_dual_overlay(image, gt_boxes, gt_labels, pred_boxes, pred_scores, pred_
         x1, y1, x2, y2 = [int(v) for v in box]
         label = class_names[cls] if cls < len(class_names) else f"C{cls}"
         cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 0, 255), 1)
-        cv2.putText(vis, f"P:{label} {score:.2f}", (x1, min(image.shape[0] - 5, y2 + 15)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
+        cv2.putText(
+            vis,
+            f"P:{label} {score:.2f}",
+            (x1, min(image.shape[0] - 5, y2 + 15)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.4,
+            (0, 0, 255),
+            1,
+        )
 
     return vis
 
@@ -394,10 +442,20 @@ def generate_visual_checks(sample_frames, seq, model, out_dir):
         pred_scores = results.boxes.conf.tolist()
         pred_labels = results.boxes.cls.int().tolist()
 
-        vis = draw_dual_overlay(image, gt_boxes, gt_labels, pred_boxes, pred_scores, pred_labels, CLASS_NAMES)
+        vis = draw_dual_overlay(
+            image,
+            gt_boxes,
+            gt_labels,
+            pred_boxes,
+            pred_scores,
+            pred_labels,
+            CLASS_NAMES,
+        )
         out_path = out_dir / f"{f['stem']}_check.png"
         cv2.imwrite(str(out_path), vis)
-        print(f"Saved {out_path.name} — {len(gt_boxes)} GT boxes, {sum(1 for s in pred_scores if s >= 0.25)} confident predictions")
+        print(
+            f"Saved {out_path.name} — {len(gt_boxes)} GT boxes, {sum(1 for s in pred_scores if s >= 0.25)} confident predictions"
+        )
 
 
 # ====================================================================
@@ -411,7 +469,9 @@ class Evaluator:
         self.coco_gt = build_coco_ground_truth(dataset, class_names)
 
     def evaluate(self, max_samples=None):
-        print(f"Running evaluation on {max_samples if max_samples else 'all'} samples...")
+        print(
+            f"Running evaluation on {max_samples if max_samples else 'all'} samples..."
+        )
         all_predictions = []
 
         num_samples = len(self.dataset)
@@ -430,14 +490,14 @@ class Evaluator:
 
             all_predictions.extend(preds)
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(all_predictions, f)
             temp_path = f.name
 
         # file is now closed and unlocked — safe for pycocotools to open on Windows
         coco_dt = self.coco_gt.loadRes(temp_path)
 
-        coco_eval = COCOeval(self.coco_gt, coco_dt, iouType='bbox')
+        coco_eval = COCOeval(self.coco_gt, coco_dt, iouType="bbox")
         coco_eval.evaluate()
         coco_eval.accumulate()
         coco_eval.summarize()
@@ -473,17 +533,35 @@ def build_dataset(args):
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", choices=["overfit", "single", "multi", "dummy"], default="overfit")
-    p.add_argument("--sequence_path", help="Path to one DSEC sequence dir (overfit/single modes)")
-    p.add_argument("--manifest", help="Path to build_overfit_subset.py's manifest.json (overfit mode)")
-    p.add_argument("--data_dir", help="DSEC root dir containing split folders (multi mode)")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--mode", choices=["overfit", "single", "multi", "dummy"], default="overfit"
+    )
+    p.add_argument(
+        "--sequence_path", help="Path to one DSEC sequence dir (overfit/single modes)"
+    )
+    p.add_argument(
+        "--manifest",
+        help="Path to build_overfit_subset.py's manifest.json (overfit mode)",
+    )
+    p.add_argument(
+        "--data_dir", help="DSEC root dir containing split folders (multi mode)"
+    )
     p.add_argument("--split", default="test", help="Split name for multi mode")
-    p.add_argument("--num_samples", type=int, default=50, help="Sample count for dummy mode")
+    p.add_argument(
+        "--num_samples", type=int, default=50, help="Sample count for dummy mode"
+    )
     p.add_argument("--predictor", choices=["yolo", "dummy"], default="yolo")
-    p.add_argument("--weights", help="YOLO checkpoint path (required for --predictor yolo)")
+    p.add_argument(
+        "--weights", help="YOLO checkpoint path (required for --predictor yolo)"
+    )
     p.add_argument("--max_samples", type=int, default=None)
-    p.add_argument("--visual_check_dir", help="If set, also save GT/pred overlays here (overfit mode only)")
+    p.add_argument(
+        "--visual_check_dir",
+        help="If set, also save GT/pred overlays here (overfit mode only)",
+    )
     p.add_argument("--num_visual_checks", type=int, default=10)
     p.add_argument("--seed", type=int, default=1)
     return p.parse_args()
@@ -505,14 +583,18 @@ def main():
 
     if args.visual_check_dir:
         if args.mode != "overfit":
-            raise ValueError("--visual_check_dir currently requires --mode overfit (needs manifest frame info)")
+            raise ValueError(
+                "--visual_check_dir currently requires --mode overfit (needs manifest frame info)"
+            )
         if model is None:
             raise ValueError("--visual_check_dir requires --predictor yolo")
         manifest = json.loads(Path(args.manifest).read_text())
         sample_frames = random.Random(args.seed).sample(
             manifest["frames"], min(args.num_visual_checks, len(manifest["frames"]))
         )
-        generate_visual_checks(sample_frames, test_set.seq, model, args.visual_check_dir)
+        generate_visual_checks(
+            sample_frames, test_set.seq, model, args.visual_check_dir
+        )
 
     evaluator = Evaluator(test_set, CLASS_NAMES, predict_fn)
     results = evaluator.evaluate(max_samples=args.max_samples)
