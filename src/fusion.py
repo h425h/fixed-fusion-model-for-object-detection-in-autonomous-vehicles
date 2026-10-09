@@ -8,13 +8,13 @@ from models import build_detector
 class FixedFusionDetector(nn.Module):
     """
     Neck-level RGB/event fusion, parameterized by model_name so any
-    supported YOLO family/size (default yolo11s) can be used.
+    supported YOLO family/size (default yolo26s) can be used.
 
     Verified against the actual yolo26.yaml layer graph
     (identical backbone/neck/head layout to yolo11.yaml).
     """
 
-    def __init__(self, weights, num_classes, device, model_name="yolo11s"):
+    def __init__(self, weights, num_classes, device, model_name="yolo26s"):
         super().__init__()
 
         rgb = build_detector("rgb", weights, num_classes, device, model_name=model_name)
