@@ -218,7 +218,9 @@ def evaluate_and_write(model, loader, device, modality, out_dir, severity):
 
 
 def box(x1, y1, x2, y2):
-    return f"{x1:.1f}", f"{y1:.1f}", f"{x2:.1f}", f"{y2:.1f}"
+    # Nine significant digits round-trip a float32 exactly. Coarser coordinates shift
+    # IoU enough to move mAP50-95 when boxes sit near the strict thresholds.
+    return f"{x1:.9g}", f"{y1:.9g}", f"{x2:.9g}", f"{y2:.9g}"
 
 
 def parse_args():
@@ -230,7 +232,7 @@ def parse_args():
     )
     parser.add_argument(
         "--model",
-        default="yolo11s",
+        default="yolo26s",
         help="model family+size the checkpoint was trained with, e.g. yolo26s",
     )
     parser.add_argument(
