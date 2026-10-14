@@ -8,6 +8,7 @@
 *.h5
 *.hdf5
 tracks.npy
+/docs/dsec/
 
 # ─────────────────────────────────────────────────────────────
 # Model weights, checkpoints, training outputs
@@ -45,6 +46,7 @@ htmlcov/
 
 # Virtual environments
 .venv/
+.venv-benchmark/
 venv/
 env/
 .python-version
