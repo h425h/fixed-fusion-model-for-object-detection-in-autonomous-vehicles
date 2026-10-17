@@ -128,7 +128,13 @@ def run_dir(args, sha, corruption):
     name = f"{args.model}_{args.modality}_{args.split}_{corruption}"
     if corruption != "clean":
         name += f"_s{args.severity}"
-    # The checkpoint fingerprint keeps two checkpoints of one model family apart.
+    if args.modality == "gated":
+        if args.gate_config:
+            name += f"_gate_{file_sha256(args.gate_config)[:7]}"
+        elif args.fixed_alpha is not None:
+            alphaTag = f"{args.fixed_alpha:.2f}".replace(".", "p")
+            name += f"_alpha_{alphaTag}"
+    # Separate checkpoints and fusion configurations to prevent cache collisions.
     return OUT_ROOT / f"{name}_{sha[:7]}"
 
 
