@@ -88,7 +88,10 @@ def make_gate(args):
             calibration_note=f"fixed alpha {args.fixed_alpha}",
         )
     if args.gate_config:
-        return GateConfig.from_json(args.gate_config)
+        cfg = GateConfig.from_json(args.gate_config)
+        if args.gate_indicators is not None:
+            cfg.indicators = args.gate_indicators
+        return cfg
     return None
 
 
@@ -134,6 +137,8 @@ def run_dir(args, sha, corruption):
         elif args.fixed_alpha is not None:
             alphaTag = f"{args.fixed_alpha:.2f}".replace(".", "p")
             name += f"_alpha_{alphaTag}"
+        if args.gate_indicators is not None:
+            name += f"_ind_{args.gate_indicators}"
     # Separate checkpoints and fusion configurations to prevent cache collisions.
     return OUT_ROOT / f"{name}_{sha[:7]}"
 
@@ -272,6 +277,12 @@ def parse_args():
         type=float,
         default=None,
         help="ignore the indicators and blend with this constant weight",
+    )
+    parser.add_argument(
+        "--gate-indicators",
+        choices=["both", "rgb", "event"],
+        default=None,
+        help="ablation: which indicator side feeds alpha (overrides config)",
     )
     args = parser.parse_args()
     if args.modality == "gated" and not (
