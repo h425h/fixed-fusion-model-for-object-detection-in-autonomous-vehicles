@@ -1,0 +1,32 @@
+{
+  "brightness_band": [
+    0.07220857039093971,
+    0.08898463286459446,
+    0.3378826126456261,
+    0.3768506148457527
+  ],
+  "clip_low": 0.02,
+  "clip_high": 0.98,
+  "clip_max": 0.17739658203125,
+  "contrast_ref": 0.23316552489995956,
+  "density_band": [
+    0.39910888671875,
+    0.62372412109375,
+    5.254932454427084,
+    6.6548587565104205
+  ],
+  "epsilon": 1e-06,
+  "alpha_clamp": [
+    0.1,
+    0.9
+  ],
+  "alpha_both_bad": 0.5,
+  "indicators": "both",
+  "frozen_q_rgb": 0.5,
+  "frozen_q_event": 0.5,
+  "height": 480,
+  "width": 640,
+  "normalise_density_by_window": false,
+  "calibrated": true,
+  "calibration_note": "fitted on 42378 clean frames; contrast_ref=p50, clip_max=p99"
+}

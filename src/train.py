@@ -22,7 +22,7 @@ from tqdm import tqdm
 
 from dataset import NUM_CLASSES, DSECDetection, collate_fn
 from gating import GateConfig
-from fusion import FixedFusionDetector
+from fusion import FixedFusionDetector, LearnedFusionDetector
 from metrics import evaluate
 from models import build_detector
 
@@ -128,7 +128,7 @@ def build_dataloaders(args, device: torch.device):
 
 def to_yolo_batch(batch: dict, modality: str, device: torch.device) -> dict:
     targets = batch["target"].to(device, non_blocking=True)
-    if modality in ("fusion", "gated"):
+    if modality in ("fusion", "gated", "learned"):
         yolo_batch = {
             "imgRgb": batch["rgb"].to(device, non_blocking=True),
             "imgEvent": batch["event"].to(device, non_blocking=True),
@@ -138,6 +138,14 @@ def to_yolo_batch(batch: dict, modality: str, device: torch.device) -> dict:
         }
         if "alpha" in batch:
             yolo_batch["alpha"] = batch["alpha"].to(device, non_blocking=True)
+        if modality == "learned":
+            if "indicators" not in batch:
+                raise KeyError(
+                    "Learned gate requires indicators. Supply --gate-config."
+                )
+            yolo_batch["indicators"] = batch["indicators"].to(
+                device, non_blocking=True
+            )
         return yolo_batch
 
     return {
@@ -217,7 +225,7 @@ def parse_args():
         "unless --weights is given, the default .pt weights name",
     )
     p.add_argument(
-        "--modality", choices=["rgb", "event", "fusion", "gated"], required=True
+        "--modality", choices=["rgb", "event", "fusion", "gated", "learned"], required=True
     )
     p.add_argument("--gate-config", default=None, help="calibrated gate thresholds")
     p.add_argument("--data-dir", required=True)
@@ -280,7 +288,15 @@ def main():
     )
 
     train_loader, val_loader = build_dataloaders(args, device)
-    if args.modality in ("fusion", "gated"):
+    if args.modality == "learned":
+        if not args.gate_config:
+            raise ValueError(
+                "--gate-config is required for learned modality."
+            )
+        model = LearnedFusionDetector(
+            args.weights, NUM_CLASSES, device, model_name=args.model
+        ).to(device)
+    elif args.modality in ("fusion", "gated"):
         model = FixedFusionDetector(
             args.weights, NUM_CLASSES, device, model_name=args.model
         ).to(device)

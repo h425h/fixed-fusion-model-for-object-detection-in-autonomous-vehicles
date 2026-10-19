@@ -55,19 +55,37 @@ def evaluate(model, loader, device, modality):
     for batch in tqdm(loader, desc="[val]", unit="batch", leave=False):
         targets = batch["target"].to(device, non_blocking=True)
 
-        if modality in ("fusion", "gated"):
+        if modality in ("fusion", "gated", "learned"):
             rgb = batch["rgb"].to(device, non_blocking=True)
             event = batch["event"].to(device, non_blocking=True)
             img_h, img_w = rgb.shape[-2:]
-            alpha = batch.get("alpha")
-            if alpha is None:
-                preds = model((rgb, event))
+
+            if modality == "learned":
+                indicators = batch.get("indicators")
+                if indicators is None:
+                    raise KeyError(
+                        "Learned gate validation requires indicators."
+                    )
+                preds = model((
+                    rgb,
+                    event,
+                    indicators.to(device, non_blocking=True),
+                ))
             else:
-                preds = model((rgb, event, alpha.to(device, non_blocking=True)))
+                alpha = batch.get("alpha")
+                if alpha is None:
+                    preds = model((rgb, event))
+                else:
+                    preds = model((
+                        rgb,
+                        event,
+                        alpha.to(device, non_blocking=True),
+                    ))
         else:
             imgs = batch[modality].to(device, non_blocking=True)
             img_h, img_w = imgs.shape[-2:]
             preds = model(imgs)
+
         dets = non_max_suppression(
             preds, conf_thres=0.001, iou_thres=0.6, nc=NUM_CLASSES
         )
