@@ -14,11 +14,18 @@ Both modes run on CPU and never load a detector.
     # check the response, all conditions
     python scripts/calibrate_gate.py --data-dir $DSEC --split train \
         --gate-config configs/gate_config.json --validate --limit 300
+
+    # compute frozen_q_rgb / frozen_q_event from an existing config
+    python scripts/calibrate_gate.py --data-dir $DSEC --split train \
+        --frozen-only --base-config configs/gate_config_v2.json \
+        --out configs/gate_config_v2_frozen.json
 """
 
 import argparse
 import csv
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +41,7 @@ from gating import (  # noqa: E402
     compute_alpha,
     raw_measures,
     score_measures,
+    side_qualities,
 )
 
 # (label, modality, corruption, severity)
@@ -218,6 +226,58 @@ def run_calibrate(args, dataset, indices):
     return cfg
 
 
+def run_frozen_only(args, dataset, indices):
+    """Load an existing config, compute frozen_q_rgb / frozen_q_event, write a copy."""
+    if not args.base_config:
+        raise SystemExit("--frozen-only needs --base-config")
+
+    cfg = GateConfig.from_json(args.base_config)
+    base_dict = asdict(cfg)
+
+    print(
+        f"computing frozen values from {len(indices)} clean '{args.split}' frames ...",
+        file=sys.stderr,
+    )
+    _, scores_arrays, _ = sweep(dataset, indices, None, cfg)
+
+    per_frame = [
+        {name: scores_arrays[name][i] for name in INDICATOR_NAMES}
+        for i in range(len(indices))
+    ]
+    q_rgb_vals, q_event_vals = zip(*(side_qualities(f, cfg) for f in per_frame))
+    cfg.frozen_q_rgb = float(np.mean(q_rgb_vals))
+    cfg.frozen_q_event = float(np.mean(q_event_vals))
+
+    # Assert every other field is unchanged.
+    out_dict = asdict(cfg)
+    for key in base_dict:
+        if key in ("frozen_q_rgb", "frozen_q_event"):
+            continue
+        if base_dict[key] != out_dict[key]:
+            raise AssertionError(
+                f"field {key!r} changed: {base_dict[key]!r} -> {out_dict[key]!r}"
+            )
+
+    print(f"\n  frozen_q_rgb   {cfg.frozen_q_rgb:.6f}")
+    print(f"  frozen_q_event {cfg.frozen_q_event:.6f}")
+
+    cfg.to_json(args.out)
+    print(f"\nwrote {args.out}")
+
+    # Also write a summary so the caller can verify.
+    summary = {
+        "base_config": str(args.base_config),
+        "split": args.split,
+        "n_frames": len(indices),
+        "frozen_q_rgb": cfg.frozen_q_rgb,
+        "frozen_q_event": cfg.frozen_q_event,
+    }
+    summary_path = Path(args.out).with_suffix(".frozen.json")
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"wrote {summary_path}")
+    return cfg
+
+
 def run_validate(args, dataset, indices):
     if not args.gate_config:
         raise SystemExit("--validate needs --gate-config")
@@ -282,6 +342,17 @@ def parse_args():
         "--validate", action="store_true", help="report the response to corruption"
     )
     p.add_argument(
+        "--frozen-only",
+        action="store_true",
+        help="load --base-config, compute frozen_q_rgb/frozen_q_event on clean "
+        "data, write a copy with only those two fields changed",
+    )
+    p.add_argument(
+        "--base-config",
+        default=None,
+        help="existing gate config to use as base for --frozen-only",
+    )
+    p.add_argument(
         "--corruption",
         default="all",
         choices=[
@@ -304,7 +375,7 @@ def parse_args():
 def main():
     args = parse_args()
     # Thresholds must never see the test split.
-    if args.split == "test" and not args.validate:
+    if args.split == "test" and not (args.validate or args.frozen_only):
         raise SystemExit(
             "refusing to calibrate on the test split - fit thresholds on train only"
         )
@@ -316,7 +387,9 @@ def main():
         file=sys.stderr,
     )
 
-    if args.validate:
+    if args.frozen_only:
+        run_frozen_only(args, dataset, indices)
+    elif args.validate:
         run_validate(args, dataset, indices)
     else:
         run_calibrate(args, dataset, indices)
