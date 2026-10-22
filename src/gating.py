@@ -11,6 +11,15 @@ indicators, used to weight the RGB and event neck features:
 Each indicator is normalised to [0, 1] where 1 means higher quality, so alpha
 rises when RGB is the more reliable modality.
 
+The defaults above are the original gate. Three GateConfig options change what
+feeds the two sides, and each is off by default so older configs and results
+reproduce exactly:
+
+    brightness_measure="percentile"  score a luminance percentile, not the mean
+    saturation_mode="split"          score crushed blacks and blown highlights
+                                     separately; the worse one fills the slot
+    use_polarity=False               q_event = q_density
+
 Thresholds are fitted on the clean train split - see scripts/calibrate_gate.py.
 The gate has no trainable parameters and registers no buffers, so a fusion
 checkpoint loads into a gated model unchanged.
@@ -28,21 +37,25 @@ import cv2
 import numpy as np
 
 # Fixed order: defines the column order of the per-frame alpha log.
+# Every indicator is always computed and logged; GateConfig decides which of
+# them feed alpha (see active_indicators).
 INDICATOR_NAMES = (
     "q_brightness",
     "q_saturation",
+    "q_crushed",
+    "q_blown",
     "q_contrast",
     "q_density",
     "q_polarity",
 )
 
-RGB_INDICATORS = ("q_brightness", "q_saturation", "q_contrast")
-EVENT_INDICATORS = ("q_density", "q_polarity")
-
-# The unmapped quantity behind each indicator, in the same order.
+# The unmapped quantities behind the indicators.
 MEASURE_NAMES = (
     "brightness",
+    "luma_percentile",
     "clip_fraction",
+    "crushed_fraction",
+    "blown_fraction",
     "contrast",
     "density",
     "polarity_balance",
@@ -64,6 +77,27 @@ class GateConfig:
     clip_low: float = 0.02
     clip_high: float = 0.98
     clip_max: float = 0.25
+
+    # Which luminance statistic brightness_band is applied to. "mean" is the
+    # frame mean. "percentile" uses the brightness_percentile-th percentile of
+    # the luminance instead: a gamma curve pulls the middle of the histogram
+    # down while the highlights survive, so the mean can stay inside the band
+    # under darkening. Refit brightness_band after changing either field.
+    brightness_measure: Literal["mean", "percentile"] = "mean"
+    brightness_percentile: float = 50.0
+
+    # "combined" scores crushed and blown pixels as one clipped fraction
+    # (q_saturation, scaled by clip_max). "split" scores them separately, each
+    # with its own (free, max) ramp: 1 up to `free`, 0 from `max`. The worse of
+    # q_crushed and q_blown fills the saturation slot of q_rgb, so q_rgb stays
+    # a mean of three terms in both modes.
+    saturation_mode: Literal["combined", "split"] = "combined"
+    crushed_band: tuple[float, float] = (0.0, 0.25)
+    blown_band: tuple[float, float] = (0.0, 0.25)
+
+    # False drops q_polarity from q_event, leaving density as the only event
+    # indicator.
+    use_polarity: bool = True
 
     # RMS contrast is divided by this reference, then capped at 1.
     contrast_ref: float = 0.18
@@ -117,6 +151,24 @@ class GateConfig:
             raise ValueError("clip_low must be below clip_high, both within [0, 1]")
         if self.clip_max <= 0 or self.contrast_ref <= 0:
             raise ValueError("clip_max and contrast_ref must be positive")
+        if self.brightness_measure not in ("mean", "percentile"):
+            raise ValueError(
+                "brightness_measure must be mean/percentile, "
+                f"got {self.brightness_measure!r}"
+            )
+        if not 0.0 < self.brightness_percentile < 100.0:
+            raise ValueError("brightness_percentile must be within (0, 100)")
+        if self.saturation_mode not in ("combined", "split"):
+            raise ValueError(
+                f"saturation_mode must be combined/split, got {self.saturation_mode!r}"
+            )
+        for name in ("crushed_band", "blown_band"):
+            band = tuple(float(v) for v in getattr(self, name))
+            if len(band) != 2 or not 0.0 <= band[0] < band[1]:
+                raise ValueError(
+                    f"{name} must be (free, max) with 0 <= free < max, got {band}"
+                )
+            setattr(self, name, band)
         if self.indicators not in ("both", "rgb", "event"):
             raise ValueError(
                 f"indicators must be both/rgb/event, got {self.indicators!r}"
@@ -146,7 +198,13 @@ class GateConfig:
     @classmethod
     def from_json(cls, path: str | Path) -> "GateConfig":
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        for key in ("brightness_band", "density_band", "alpha_clamp"):
+        for key in (
+            "brightness_band",
+            "density_band",
+            "alpha_clamp",
+            "crushed_band",
+            "blown_band",
+        ):
             if key in payload:
                 payload[key] = tuple(payload[key])
         return cls(**payload)
@@ -178,7 +236,7 @@ def raw_measures(
     events: Mapping[str, np.ndarray],
     cfg: Optional[GateConfig] = None,
 ) -> dict[str, float]:
-    """The five unmapped quantities, before any threshold is applied.
+    """The unmapped quantities, before any threshold is applied.
 
     This is the only place each quantity is measured, so calibration and
     scoring can never disagree about what they mean.
@@ -189,7 +247,8 @@ def raw_measures(
     """
     cfg = cfg or GateConfig()
     y = luma(image)
-    clipped = int(np.count_nonzero((y <= cfg.clip_low) | (y >= cfg.clip_high)))
+    crushed = int(np.count_nonzero(y <= cfg.clip_low))
+    blown = int(np.count_nonzero(y >= cfg.clip_high))
 
     p = np.asarray(events["p"])
     positive = int(np.count_nonzero(p > 0))
@@ -204,7 +263,10 @@ def raw_measures(
 
     return {
         "brightness": float(y.mean()),
-        "clip_fraction": clipped / y.size,
+        "luma_percentile": float(np.percentile(y, cfg.brightness_percentile)),
+        "clip_fraction": (crushed + blown) / y.size,
+        "crushed_fraction": crushed / y.size,
+        "blown_fraction": blown / y.size,
         "contrast": float(y.std()),
         "density": density,
         "polarity_balance": (
@@ -221,6 +283,21 @@ def q_brightness(brightness: float, cfg: GateConfig) -> float:
 def q_saturation(clip_fraction: float, cfg: GateConfig) -> float:
     """Drops as blown highlights and crushed blacks take over the frame."""
     return float(np.clip(1.0 - clip_fraction / cfg.clip_max, 0.0, 1.0))
+
+
+def _ramp_down(x: float, free: float, upper: float) -> float:
+    """1 up to `free`, 0 from `upper`, linear in between."""
+    return float(np.clip((upper - x) / (upper - free), 0.0, 1.0))
+
+
+def q_crushed(crushed_fraction: float, cfg: GateConfig) -> float:
+    """Drops as pixels crushed to black take over the frame."""
+    return _ramp_down(crushed_fraction, *cfg.crushed_band)
+
+
+def q_blown(blown_fraction: float, cfg: GateConfig) -> float:
+    """Drops as pixels blown to white take over the frame."""
+    return _ramp_down(blown_fraction, *cfg.blown_band)
 
 
 def q_contrast(contrast: float, cfg: GateConfig) -> float:
@@ -246,11 +323,17 @@ def q_polarity(polarity_balance: float) -> float:
 def score_measures(
     raw: Mapping[str, float], cfg: Optional[GateConfig] = None
 ) -> dict[str, float]:
-    """Map the raw measures onto the five [0, 1] indicator scores."""
+    """Map the raw measures onto the [0, 1] indicator scores."""
     cfg = cfg or GateConfig()
+    if cfg.brightness_measure == "percentile":
+        brightness = raw["luma_percentile"]
+    else:
+        brightness = raw["brightness"]
     return {
-        "q_brightness": q_brightness(raw["brightness"], cfg),
+        "q_brightness": q_brightness(brightness, cfg),
         "q_saturation": q_saturation(raw["clip_fraction"], cfg),
+        "q_crushed": q_crushed(raw["crushed_fraction"], cfg),
+        "q_blown": q_blown(raw["blown_fraction"], cfg),
         "q_contrast": q_contrast(raw["contrast"], cfg),
         "q_density": q_density(raw["density"], cfg),
         "q_polarity": q_polarity(raw["polarity_balance"]),
@@ -262,9 +345,37 @@ def compute_indicators(
     events: Mapping[str, np.ndarray],
     cfg: Optional[GateConfig] = None,
 ) -> dict[str, float]:
-    """All five indicators for one frame."""
+    """Every indicator score for one frame."""
     cfg = cfg or GateConfig()
     return score_measures(raw_measures(image, events, cfg), cfg)
+
+
+def active_indicators(cfg: GateConfig) -> tuple[str, ...]:
+    """The indicators that feed alpha under this config, in logging order."""
+    if cfg.saturation_mode == "split":
+        inactive = {"q_saturation"}
+    else:
+        inactive = {"q_crushed", "q_blown"}
+    if not cfg.use_polarity:
+        inactive.add("q_polarity")
+    return tuple(name for name in INDICATOR_NAMES if name not in inactive)
+
+
+def side_qualities(
+    indicators: Mapping[str, float], cfg: GateConfig
+) -> tuple[float, float]:
+    """(q_rgb, q_event): the mean score of each side's active indicators."""
+    if cfg.saturation_mode == "split":
+        saturation = min(indicators["q_crushed"], indicators["q_blown"])
+    else:
+        saturation = indicators["q_saturation"]
+    rgb_terms = (indicators["q_brightness"], saturation, indicators["q_contrast"])
+
+    event_terms = [indicators["q_density"]]
+    if cfg.use_polarity:
+        event_terms.append(indicators["q_polarity"])
+
+    return sum(rgb_terms) / len(rgb_terms), sum(event_terms) / len(event_terms)
 
 
 def compute_alpha(
@@ -274,8 +385,7 @@ def compute_alpha(
     cfg = cfg or GateConfig()
     cfg.warn_if_uncalibrated()
 
-    q_rgb = sum(indicators[name] for name in RGB_INDICATORS) / len(RGB_INDICATORS)
-    q_event = sum(indicators[name] for name in EVENT_INDICATORS) / len(EVENT_INDICATORS)
+    q_rgb, q_event = side_qualities(indicators, cfg)
 
     if cfg.indicators == "rgb":
         q_event = cfg.frozen_q_event

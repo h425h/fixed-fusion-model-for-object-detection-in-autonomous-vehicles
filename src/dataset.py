@@ -261,7 +261,14 @@ def collate_fn(batch, gate=None):
     batch_events = torch.stack(batch_events, dim=0)
     batch_boxes = torch.cat(batch_boxes, dim=0)
 
-    collated = {"rgb": batch_rgbs, "event": batch_events, "target": batch_boxes}
+    collated = {
+        "rgb": batch_rgbs,
+        "event": batch_events,
+        "target": batch_boxes,
+        # Frame identity, so saved predictions can be matched back to the dataset.
+        "sequence": [sample["name"] for sample in batch],
+        "timestamp": [int(sample["timestamp"]) for sample in batch],
+    }
 
     if gate is not None:
         collated["alpha"] = torch.tensor(batch_alphas, dtype=torch.float32)

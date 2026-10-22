@@ -14,7 +14,7 @@ def build_detector(
     weights: str | Path,
     num_classes: int,
     device: torch.device,
-    model_name: str = "yolo11s",
+    model_name: str = "yolo26s",
 ) -> DetectionModel:
     if modality not in IN_CHANNELS:
         raise ValueError(
