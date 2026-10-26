@@ -17,8 +17,8 @@
   ],
   "epsilon": 1e-06,
   "alpha_clamp": [
-    0.2,
-    0.8
+    0.1,
+    0.9
   ],
   "alpha_both_bad": 0.5,
   "indicators": "both",

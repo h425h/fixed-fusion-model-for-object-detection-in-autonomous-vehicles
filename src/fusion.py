@@ -107,3 +107,64 @@ class FixedFusionDetector(nn.Module):
             "Fusion model expects a training dict, (rgbImage, eventImage), "
             "or (rgbImage, eventImage, alpha)."
         )
+
+class LearnedFusionDetector(FixedFusionDetector):
+    """Fusion detector with an MLP that learns the RGB blend weight."""
+
+    def __init__(self, weights, num_classes, device, model_name="yolo11s"):
+        super().__init__(weights, num_classes, device, model_name)
+
+        self.gate = nn.Sequential(
+            nn.Linear(5, 16),
+            nn.ReLU(),
+            nn.Linear(16, 1),
+            nn.Sigmoid(),
+        )
+
+    def _forward(self, rgbImage, eventImage, indicators=None):
+        if indicators is None:
+            raise ValueError("Learned gate requires five quality indicators.")
+
+        rgbP3, rgbP4, rgbP5 = self._forwardBackboneNeck(
+            self.rgbBackboneNeck, rgbImage
+        )
+        eventP3, eventP4, eventP5 = self._forwardBackboneNeck(
+            self.eventBackboneNeck, eventImage
+        )
+
+        indicators = indicators.to(
+            device=rgbP3.device, dtype=rgbP3.dtype
+        )
+        rgbWeight = self.gate(indicators).reshape(-1, 1, 1, 1)
+        eventWeight = 1.0 - rgbWeight
+
+        fusedP3 = rgbWeight * rgbP3 + eventWeight * eventP3
+        fusedP4 = rgbWeight * rgbP4 + eventWeight * eventP4
+        fusedP5 = rgbWeight * rgbP5 + eventWeight * eventP5
+
+        return self.detect([fusedP3, fusedP4, fusedP5])
+
+    def forward(self, x, *args, **kwargs):
+        if isinstance(x, dict):
+            required = ("imgRgb", "imgEvent", "indicators")
+            if any(key not in x for key in required):
+                raise KeyError(
+                    "Learned fusion batch requires imgRgb, imgEvent, and indicators."
+                )
+
+            preds = self._forward(
+                x["imgRgb"], x["imgEvent"], x["indicators"]
+            )
+
+            if self.criterion is None:
+                self.criterion = DetectionModel.init_criterion(self)
+
+            return self.criterion(preds, x)
+
+        if isinstance(x, (tuple, list)) and len(x) == 3:
+            return self._forward(*x)
+
+        raise TypeError(
+            "Learned fusion expects a training dict or "
+            "(rgbImage, eventImage, indicators)."
+        )
