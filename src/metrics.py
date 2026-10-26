@@ -44,7 +44,7 @@ def compute_robustness_drop(
 
 
 @torch.no_grad()
-def evaluate(model, loader, device, modality):
+def evaluate(model, loader, device, modality, on_batch=None):
     model.eval()
     metrics = DetMetrics(names=dict(enumerate(CLASS_NAMES)))
     metrics.clear_stats()
@@ -89,6 +89,10 @@ def evaluate(model, loader, device, modality):
         dets = non_max_suppression(
             preds, conf_thres=0.001, iou_thres=0.6, nc=NUM_CLASSES
         )
+
+        # Raw detections, before they are reduced to statistics.
+        if on_batch is not None:
+            on_batch(batch, dets, img_idx)
 
         for batch_idx, det in enumerate(dets):
             target = targets[targets[:, 0] == batch_idx]

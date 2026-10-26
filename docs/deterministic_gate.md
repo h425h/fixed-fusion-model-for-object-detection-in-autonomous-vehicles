@@ -96,9 +96,41 @@ python scripts/evaluate_robustness.py --data-dir $DSEC --split val \
 used, and saves the thresholds beside it. Averaging alpha per condition gives
 the fusion-weight-against-severity plot.
 
-**5. Ablation.** `indicators` in the config takes `both`, `rgb` or `event`.
-An arm holds the other side at a constant, which also shifts the operating
-point, so compare arms against each other rather than against a `both` run.
+**5. Ablation 2 — which indicators does the gate need?**
+
+`indicators` in the config takes `both`, `rgb` or `event`. The `rgb` arm
+freezes `q_event` at its clean-data mean (`frozen_q_event` in the config),
+so alpha responds only to the three RGB indicators. The `event` arm does
+the opposite. A fixed-alpha 0.5 baseline ignores both sides entirely.
+
+The run script uses Harry's calibrated config as-is; the only thing
+computed from data is the `frozen_q_rgb` / `frozen_q_event` pair via
+`calibrate_gate.py --frozen-only`.  Set `FROZEN_MODE=neutral_0.5` to
+skip that step and use the 0.5 defaults as a sensitivity check.
+
+```bash
+# Full run (default FROZEN_MODE=clean_mean)
+bash scripts/ablation_indicators_run.sh \
+    configs/gate_config_v2.json $DATA_DIR $CKPT $INIT_WEIGHTS
+
+# Or with neutral 0.5 frozen values
+FROZEN_MODE=neutral_0.5 bash scripts/ablation_indicators_run.sh \
+    configs/gate_config_v2.json $DATA_DIR $CKPT $INIT_WEIGHTS
+
+# Evaluate a single variant/condition manually
+python scripts/evaluate_robustness.py \
+    --data-dir $DATA_DIR --split val --modality gated \
+    --checkpoint $CKPT --init-weights $INIT_WEIGHTS \
+    --gate-config configs/gate_config_v2.json \
+    --gate-indicators rgb --corruption gamma_darkening --severity 1
+
+# Build the results table and alpha plot (no GPU needed)
+python scripts/ablation_indicators_analysis.py --eval-dir out/eval
+```
+
+The analysis reads `metrics.json` and `gate_log.csv` from each run directory
+under `out/eval/` and writes `out/ablation_indicators_table.csv` and
+`out/ablation_indicators_alpha.png`.
 
 **6. Retraining, only if the zero-training result is not good enough.**
 

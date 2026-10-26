@@ -1,16 +1,5 @@
-# SOFT3888_TU10_02 — Reliability-Aware RGB-Event Fusion
-# Python 3.10+ recommended.
-#
-#   python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-#   pip install -r requirements.txt
-#
-# Training runs on a rented cloud GPU, not local machines (see docs/setup.md).
-# On the GPU box, install the CUDA build of torch BEFORE this file:
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-# Locally (dev only) the plain wheel below is CPU-only, which is fine.
-
 # --- core ---
-torch>=2.2
+torch==2.12.1             # inference run config: 2.12.1+cu130
 torchvision>=0.17
 numpy>=1.24,<2.0
 opencv-python>=4.8
@@ -26,7 +15,7 @@ tqdm>=4.66
 jupyter>=1.0
 
 # --- detector ---
-ultralytics>=8.3         # YOLO11
+ultralytics==8.4.178     # inference run config; YOLO11 / YOLO26
 
 # --- evaluation ---
 pycocotools>=2.0.7       # COCO mAP (scripts/evaluator.py)
