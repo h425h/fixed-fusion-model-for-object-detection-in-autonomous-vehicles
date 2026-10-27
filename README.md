@@ -153,17 +153,17 @@ visualisations. **All model training and evaluation runs on a rented cloud GPU**
 | Week | Focus | Status |
 |---|---|---|
 | 1 | Scope confirmation, repo/environment setup, literature review | done |
-| 2 | Freeze dataset protocol, splits, resolution, event window, detector family | mostly done |
+| 2 | Freeze dataset protocol, splits, resolution, event window, detector family | done |
 | 3 | Event histograms, annotation transforms, eval code, overfit test | done |
 | 4 | Train RGB-only and event-only baselines | done — RGB mAP50 ≈ 0.54, event ≈ 0.29 (YOLO11s, 10 epochs) |
 | 5 | Implement and train fixed-fusion baseline | done |
-| 6 | Implement corruptions + deterministic reliability gate | next |
-| 7 | Learned gate experiment (or refine deterministic rule) | |
-| 8 | Freeze final method and experiment settings | |
-| 9 | Full clean + degraded evaluation | |
-| 10 | Ablations and failure-case analysis | |
-| 11 | Code consolidation, draft final report | |
-| 12 | Final report, slides, demo | |
+| 6 | Implement corruptions + deterministic reliability gate | done |
+| 7 | Learned gate experiment (or refine deterministic rule) | done |
+| 8 | Freeze final method and experiment settings | done |
+| 9 | Full clean + degraded evaluation | done |
+| 10 | Ablations and failure-case analysis | done |
+| 11 | Code consolidation, draft final report | done |
+| 12 | Final report, slides, demo | done |
 
 Key settled decisions: detector **YOLO11s**; input **640×480**; event window
 **Δ = 50 ms** (binning under evaluation); classes = official DSEC 8
