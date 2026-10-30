@@ -123,7 +123,7 @@ dsec/                                  # passed as --data-dir
     └── <sequence>/ ...
 ```
 
-Assign **whole sequences** to a split, never individual frames, because adjacent frames are near-duplicates and would leak between splits. The reference experiments used 33 training, 8 validation and 13 test sequences (about 80 / 20 by frame count for train / validation). Keep the assignment fixed once chosen, and place or symlink each sequence into its split folder:
+Assign **whole sequences** to a split, never individual frames, because adjacent frames are near-duplicates and would leak between splits. The reference experiments used 30 training, 11 validation and 13 test sequences. Keep the assignment fixed once chosen, and place or symlink each sequence into its split folder:
 
 ```bash
 mkdir -p dsec/train dsec/val dsec/test
